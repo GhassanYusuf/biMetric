@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { HelpButton } from '../shared/tour';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../shared/api';
 import { useToast } from '../shared/toast';
@@ -60,8 +61,10 @@ export default function TopBar({ unread, onOpenPalette }) {
             <div className="ml-auto flex items-center gap-2">
                 {can('devices.sync') && !sync.empty && <SyncNowButton onDone={sync.refresh} />}
 
+                <HelpButton className={`transition-colors duration-150 hover:text-violet-700 ${ELEVATION.card}`} />
                 <NavLink
                     to="/notifications"
+                    data-tour="alerts"
                     aria-label={unread.count > 0 ? `Alerts, ${unread.count} unread` : 'Alerts'}
                     className={`relative inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-600 transition-colors duration-150 hover:text-violet-700 ${ELEVATION.card} ${FOCUS}`}
                 >
@@ -92,6 +95,7 @@ function SearchTrigger({ onClick }) {
     return (
         <button
             onClick={onClick}
+            data-tour="search"
             className={`group hidden items-center gap-2.5 rounded-2xl bg-white px-3.5 py-2.5 text-left transition-colors duration-150 lg:flex ${ELEVATION.card} ${FOCUS}`}
         >
             <Icon name="search" className="h-[18px] w-[18px] text-slate-400 transition-colors group-hover:text-violet-600" />

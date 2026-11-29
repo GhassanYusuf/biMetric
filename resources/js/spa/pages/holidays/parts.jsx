@@ -34,6 +34,7 @@ export function AttendanceRulesCard({ rules, draft, errors, canManage, mayEditDe
 
     return (
         <SectionCard
+            tour="rules-default"
             title="Default attendance rules"
             subtitle="Every company without its own rules is judged by these: Late, Left early, Left late, Absent and overtime."
             action={(savingWeekend || savingHours) && <Spinner className="h-4 w-4 text-violet-600" />}
@@ -116,6 +117,7 @@ export function rulesSummary(r) {
 export function CompanyRulesCard({ companies, canManage, busyId, onEdit, onReset, compact = false }) {
     return (
         <SectionCard
+            tour="rules-companies"
             title="Company rules"
             subtitle="A company with its own rules is judged by them; the rest use the default above."
             bodyClass={compact ? 'p-2' : 'p-2 pt-1'}

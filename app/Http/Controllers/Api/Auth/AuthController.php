@@ -70,6 +70,19 @@ class AuthController extends Controller
      * 8 characters and differ from it. Clears "must change password", and signs out every OTHER
      * session — this one stays signed in.
      */
+    /**
+     * Marks a guided tour as seen for the signed-in person (2026-11-29) — finished or skipped alike, so it does
+     * not start again on its own. Replaying it from Help is always possible.
+     */
+    public function tourSeen(Request $request, string $key): JsonResponse
+    {
+        $user = $request->user();
+        $seen = array_values(array_unique([...(array) ($user->tours_seen ?? []), $key]));
+        $user->forceFill(['tours_seen' => $seen])->saveQuietly();
+
+        return \App\Support\ApiResponse::success(['tours_seen' => $seen], 'Tour marked as seen.');
+    }
+
     public function changePassword(Request $request): JsonResponse
     {
         $user = $request->user();

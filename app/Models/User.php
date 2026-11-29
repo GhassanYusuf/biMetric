@@ -47,6 +47,7 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'can_delete' => 'boolean',
             'must_change_password' => 'boolean',
+            'tours_seen' => 'array',
         ];
     }
 

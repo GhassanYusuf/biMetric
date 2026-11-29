@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { HelpButton } from '../shared/tour';
 import { useAuth } from '../shared/auth';
 import { useLastSync, shortAgo, failingTarget } from '../shared/useLastSync';
 import { TopBarSlot } from '../shared/topbar';
@@ -52,7 +53,9 @@ export default function MobileLayout({ unread, onOpenPalette }) {
                         )}
                     </div>
 
+                    <HelpButton className={ELEVATION.card} />
                     <button
+                        data-tour="search"
                         onClick={onOpenPalette}
                         aria-label="Search"
                         className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-600 ${ELEVATION.card} ${FOCUS}`}
@@ -62,6 +65,7 @@ export default function MobileLayout({ unread, onOpenPalette }) {
 
                     <NavLink
                         to="/notifications"
+                        data-tour="alerts"
                         aria-label={unread.count > 0 ? `Alerts, ${unread.count} unread` : 'Alerts'}
                         className={`relative inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-600 ${ELEVATION.card} ${FOCUS}`}
                     >
@@ -88,6 +92,7 @@ export default function MobileLayout({ unread, onOpenPalette }) {
                     <NavLink
                         key={item.to}
                         to={item.to}
+                        data-tour={`nav:${item.to}`}
                         className={({ isActive }) =>
                             `relative flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${
                                 isActive ? 'text-violet-600' : 'text-slate-400'

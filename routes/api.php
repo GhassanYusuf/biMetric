@@ -67,6 +67,8 @@ Route::prefix('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         // Change my own password; the only thing allowed while a change is required (2026-11-18).
         Route::put('password', [AuthController::class, 'changePassword'])->middleware('throttle:10,1');
+        // A guided tour finished or skipped (2026-11-29).
+        Route::post('tours/{key}', [AuthController::class, 'tourSeen'])->where('key', '[a-z0-9-]{1,40}');
     });
 });
 

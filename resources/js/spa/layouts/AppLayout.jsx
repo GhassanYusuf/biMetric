@@ -3,6 +3,7 @@ import { useUnreadCount } from '../shared/useUnreadCount';
 import { TopBarProvider } from '../shared/topbar';
 import { useIdleSignOut } from '../shared/useIdleSignOut';
 import CommandPalette, { useCommandPalette } from '../shared/CommandPalette';
+import { TourProvider } from '../shared/tour';
 import DesktopLayout from './DesktopLayout';
 import MobileLayout from './MobileLayout';
 
@@ -25,6 +26,7 @@ export default function AppLayout() {
 
     return (
         <TopBarProvider>
+            <TourProvider>
             {deviceClass === 'desktop' ? (
                 <DesktopLayout unread={unread} onOpenPalette={openPalette} />
             ) : (
@@ -32,6 +34,7 @@ export default function AppLayout() {
             )}
             <CommandPalette open={palette.open} onClose={() => palette.setOpen(false)} />
             {idleWarning}
+            </TourProvider>
         </TopBarProvider>
     );
 }

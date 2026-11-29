@@ -33,6 +33,7 @@ function NavItem({ item, unread }) {
     return (
         <NavLink
             to={item.to}
+            data-tour={`nav:${item.to}`}
             className={({ isActive }) => `relative ${ITEM_BASE} ${isActive ? ITEM_ACTIVE : ITEM_IDLE}`}
         >
             {({ isActive }) => (

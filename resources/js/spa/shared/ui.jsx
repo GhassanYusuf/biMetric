@@ -26,9 +26,9 @@ export function Card({ children, className = '', as: Tag = 'div', ...props }) {
 
 // A titled content card with an optional right-aligned action (filter, button).
 // More space above the title than below it, per the type rhythm.
-export function SectionCard({ title, subtitle, action, children, className = '', bodyClass = 'p-5' }) {
+export function SectionCard({ title, subtitle, action, children, className = '', bodyClass = 'p-5', tour }) {
     return (
-        <Card className={className}>
+        <Card className={className} data-tour={tour}>
             {(title || action) && (
                 <div className="flex items-start justify-between gap-4 px-5 pt-5">
                     <div className="min-w-0">
@@ -783,7 +783,7 @@ export function PageHeader({ title, subtitle, children, compact = false }) {
                 </h1>
                 {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
             </div>
-            {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+            {children && <div className="flex shrink-0 items-center gap-2" data-tour="page-actions">{children}</div>}
         </div>
     );
 }

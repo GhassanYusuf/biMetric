@@ -33,6 +33,8 @@ class UserResource extends JsonResource
             'can_delete' => $this->can_delete !== false,
             // Must choose their own password before anything else (2026-11-18).
             'must_change_password' => (bool) $this->getAttribute('must_change_password'),
+            // Guided tours finished or skipped (2026-11-29); the page starts the next unseen one.
+            'tours_seen' => array_values((array) ($this->getAttribute('tours_seen') ?? [])),
             // The companies they may see; null = every company (CompanyAccess).
             'company_ids' => $this->companyIds(),
         ];
