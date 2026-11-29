@@ -75,7 +75,7 @@ Route::prefix('auth')->group(function () {
 
     // The video itself: a <video> element cannot send the token, so the signed link is the authorisation.
     Route::get('training-video/file', [\App\Http\Controllers\Api\TrainingVideoController::class, 'stream'])
-        ->middleware('signed:relative')->name('training.video');
+        ->middleware('signed:relative')->name('api.training.video');
 });
 
 /*

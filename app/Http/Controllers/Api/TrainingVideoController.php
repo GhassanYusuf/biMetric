@@ -28,7 +28,7 @@ class TrainingVideoController extends Controller
             return ApiResponse::success(['available' => false, 'url' => null]);
         }
 
-        $url = URL::temporarySignedRoute('training.video', now()->addHours(8), [], absolute: false);
+        $url = URL::temporarySignedRoute('api.training.video', now()->addHours(8), [], absolute: false);
 
         return ApiResponse::success(['available' => true, 'url' => $url]);
     }
