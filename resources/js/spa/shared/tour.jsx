@@ -5,6 +5,7 @@ import { useAuth } from './auth';
 import { FOCUS } from './theme';
 import { Button } from './ui';
 import { TOURS, guideForPath } from './tours';
+import { TrainingVideoModal, takeTrainingVideoDue } from './trainingVideo';
 
 /*
 | Guided tours (owner, 2026-11-29: "a tutorial on how to use the system, a stepwise guide once a person
@@ -46,6 +47,14 @@ export function TourProvider({ children }) {
     const { user, can, setCurrentUser } = useAuth();
     const location = useLocation();
     const [active, setActive] = useState(null); // { key, steps, index }
+    // The training video: { fromLogin } while open (2026-11-29). Shown after every sign-in, before any tour.
+    const [video, setVideo] = useState(null);
+
+    useEffect(() => {
+        if (user && !user.must_change_password && takeTrainingVideoDue()) setVideo({ fromLogin: true });
+    }, [user]);
+
+    const closeVideo = useCallback(() => setVideo(null), []);
 
     const stepsFor = useCallback(
         (key) => (TOURS[key]?.steps ?? []).filter((s) => !s.permission || can(s.permission)),
@@ -85,20 +94,26 @@ export function TourProvider({ children }) {
 
     // Starts on its own: the menu tour first, then the guide of the page being opened.
     useEffect(() => {
-        if (!user || user.must_change_password || active) return undefined;
+        if (!user || user.must_change_password || active || video) return undefined;
         const seen = user.tours_seen ?? [];
         const key = !seen.includes('menu') ? 'menu' : guideForPath(location.pathname);
         if (!key || seen.includes(key)) return undefined;
         // Give the page a moment to draw what the steps point at.
         const t = setTimeout(() => start(key), 900);
         return () => clearTimeout(t);
-    }, [user, location.pathname, active, start]);
+    }, [user, location.pathname, active, video, start]);
 
-    const value = useMemo(() => ({ start, pageGuide: guideForPath(location.pathname) }), [start, location.pathname]);
+    const watchVideo = useCallback(() => setVideo({ fromLogin: false }), []);
+
+    const value = useMemo(
+        () => ({ start, watchVideo, pageGuide: guideForPath(location.pathname) }),
+        [start, watchVideo, location.pathname],
+    );
 
     return (
         <TourContext.Provider value={value}>
             {children}
+            {video && <TrainingVideoModal fromLogin={video.fromLogin} onClose={closeVideo} />}
             {active && <TourOverlay tour={active} onNext={() => go(1)} onBack={() => go(-1)} onClose={close} />}
         </TourContext.Provider>
     );
@@ -216,7 +231,7 @@ function TourOverlay({ tour, onNext, onBack, onClose }) {
 }
 
 /*
-| Help (?) in the top bar: replay the menu tour, or this page's guide when it has one. Shared by the desktop
+| Help (?) in the top bar: replay the menu tour, this page's guide when it has one, or the training video. Shared by the desktop
 | and mobile top bars (rule 5).
 */
 export function HelpButton({ className = '' }) {
@@ -261,6 +276,10 @@ export function HelpButton({ className = '' }) {
                             <span className="block text-xs text-slate-500">{TOURS[tour.pageGuide]?.title}</span>
                         </button>
                     )}
+                    <button role="menuitem" type="button" onClick={() => { setOpen(false); tour.watchVideo(); }} className={`block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 ${FOCUS}`}>
+                        Training video
+                        <span className="block text-xs text-slate-500">How to use the system, about 6 minutes</span>
+                    </button>
                 </div>
             )}
         </div>

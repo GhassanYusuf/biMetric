@@ -69,7 +69,13 @@ Route::prefix('auth')->group(function () {
         Route::put('password', [AuthController::class, 'changePassword'])->middleware('throttle:10,1');
         // A guided tour finished or skipped (2026-11-29).
         Route::post('tours/{key}', [AuthController::class, 'tourSeen'])->where('key', '[a-z0-9-]{1,40}');
+        // The staff training video shown after every sign-in (2026-11-29): a short-lived signed link to it.
+        Route::get('training-video', [\App\Http\Controllers\Api\TrainingVideoController::class, 'link']);
     });
+
+    // The video itself: a <video> element cannot send the token, so the signed link is the authorisation.
+    Route::get('training-video/file', [\App\Http\Controllers\Api\TrainingVideoController::class, 'stream'])
+        ->middleware('signed:relative')->name('training.video');
 });
 
 /*

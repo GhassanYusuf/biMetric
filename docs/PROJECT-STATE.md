@@ -8,7 +8,7 @@ machine, or after a long gap, read this before reading code.
 Assistant memory does **not** travel between machines. This file does, because it
 is committed. That is the whole reason it exists.
 
-**Last updated: 2026-11-26**
+**Last updated: 2026-11-29**
 
 ---
 
@@ -25,6 +25,7 @@ cannot see:
 | ~~App depends on a path that does not exist~~ **FIXED 2026-09-14** | The path repository `../../biometric-protocol` resolves to `/var/biometric-protocol`, which was absent; **any** `composer require` failed outright, not just `composer install`. The library was copied there and composer now resolves and symlinks it normally. The copy is still nobody's git repository, so this only unblocks composer — it does not make the library safe. |
 | ~~App repo not pushed~~ **RESOLVED 2026-10-25** | `origin` is `git@github.com:GhassanYusuf/biMetric.git`. On 2026-10-25 an SSH key was made on this box (`/root/.ssh/id_ed25519`, comment `zkt-server`, no passphrase) and the owner added it to the biMetric repo as a **deploy key with write access**, which covers that one repo only. GitHub's host keys are in `/root/.ssh/known_hosts`; their fingerprints were checked against GitHub's published ones. **All seven branches are pushed** with upstreams set: `main` (fast-forwarded `13775e2`→`69c50c0`), `camelot`, `employees`, `password-feature`, `export-employees`, `delete-by-code`, `wipe-terminal`. **Since 2026-10-25 every branch is merged into `main`, and this server runs `main`.** Nothing has been merged into `main`; that is the owner's call. `docs/database-diagram.md` stays untracked until the owner decides on it. The library was pushed the same day to its own repo with its own deploy key (see the row above). |
 | ~~The C3 driver is uncommitted and half outside git~~ **RESOLVED 2026-09-14** | App committed as `69748ae` on branch `camelot`. `/var/biometric-protocol` is now a git repository with a **`v2.3.0` tag** and 70 tracked files. **It still has no REMOTE** — the history exists but lives only on this box, so pushing it somewhere is the remaining half of this blocker. On 2026-09-24 the working tree (2.7.0–2.9.0) was committed as `2180866` on `main`; **not tagged**. |
+| **The staff training video is NOT in git** (2026-11-29) | It opens after every sign-in and from Help (?). The file is `storage/app/private/training/training-video.mp4` (14 MB, gitignored), copied from `draft/training-video.mp4` with `-movflags +faststart`; its build scripts were in a session scratchpad and are gone. A fresh machine shows no popup until the file is copied there (owner www-data). The video shows the system's screens, ZKTeco's official F18 picture (internal use only) and one real employee name on the Reports slide. |
 | **The vendor SDK dump is deliberately NOT in git** | `draft/` (the owner's ZKAccess 3.5.5 install and `draft/analysis/`) is gitignored because it holds real employee names, card numbers and fingerprint templates. Every conclusion drawn from it is written into `docs/`; the source is not portable and must be re-supplied by the owner if needed again. |
 
 Done 2026-10-25 except one step: the library has its own repo with tags, composer
@@ -79,7 +80,28 @@ Biometric terminals  →  OUR PRODUCT (the bridge)  →  customer's HR platform
 
 ## Where we stopped
 
-### Open at the end of 2026-11-26 (resume here)
+### Added 2026-11-29 (resume here, then the 2026-11-26 list below)
+
+- **Guided tours** (`fae0a7f`): a menu tour after the first sign-in and a guide on each main page, both
+  replayable from Help (?).
+- **Training video** (6 min 14 s, Piper voice, demo company screens): opens **after every sign-in**
+  (owner: "pop up every time the user logs in") — once per sign-in, not on a reload; the tours wait until it
+  is closed; Help (?) → Training video replays it. Served from a short-lived signed link
+  (`TrainingVideoController`), because a `<video>` cannot send the token. The file is outside git (blocker
+  table above).
+- Employee form: Personnel ID, name and company required (`7ee04c5`).
+- Gems WorkShop dropped writes twice on 2026-11-29 (DC-052, DC-053, both FIXED by a restart). 13 GEMS
+  employees deleted and confirmed gone from the terminal.
+
+**Open from 2026-11-29 — who owes what:**
+- **(owner)** The Reports slide shows a real employee name ("Employee report files"); now every user sees it.
+  Blur it or swap in a demo name?
+- **(owner)** After the video is final: delete the Demo Trainer user and run
+  `sudo -u www-data php /tmp/demo-company.php --remove` (the script is in /tmp, lost on reboot).
+- **(owner)** Gems WorkShop goes back to dropping writes about 6 hours after a restart; if it continues, it
+  needs firmware attention or replacing.
+
+### Open at the end of 2026-11-26
 
 **Everything is committed and pushed** — app `main` at `649f14b` on `GhassanYusuf/biMetric`, library `v2.26.1`
 on `GhassanYusuf/biometric-protocol`, installed (`composer.lock`). Only `docs/database-diagram.md` stays
@@ -1093,6 +1115,12 @@ wrap all exist already.
 ---
 
 ## Session log
+### 2026-11-27 → 2026-11-29 — Guided tours, training video at sign-in, Gems WorkShop writes
+Guided tours; a staff training video (script, slides, Piper voice, F18 animation, add-and-enrol walkthrough)
+that now opens after every sign-in. Personnel ID, name and company required on the employee form. Push and
+roster fixes: an unclaimed terminal entry is claimed only when the ID and the name both match. Gems WorkShop
+refused or dropped writes twice and was cleared by restarts both times (DC-052, DC-053).
+
 ### 2026-11-18 → 2026-11-26 — Per-company shifts and holidays, overnight and 24-hour; C3 restart; System permissions
 Per-company rules and holiday companies (owner's choices recorded above), overnight shifts for Camelot,
 Open 24 hours, exports stating each company's shift. Library 2.26.0/2.26.1: C3 restart, never yet run —

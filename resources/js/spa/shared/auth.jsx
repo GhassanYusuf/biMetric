@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, getToken, setToken } from './api';
+import { markTrainingVideoDue } from './trainingVideo';
 
 // Holds the authenticated user (with roles + permissions) and exposes helpers
 // the whole app uses to gate UI and sign in/out. Permissions come straight
@@ -35,6 +36,8 @@ export function AuthProvider({ children }) {
     const login = useCallback(async (email, password) => {
         const { data } = await api.post('/auth/login', { email, password, device_name: 'web' });
         setToken(data.token);
+        // The training video opens after every sign-in (2026-11-29).
+        markTrainingVideoDue();
         setUser(data.user);
         return data.user;
     }, []);
