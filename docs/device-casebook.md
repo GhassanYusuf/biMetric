@@ -71,6 +71,7 @@ Template:
 
 | ID | Date | Devices | Title | Status |
 |---|---|---|---|---|
+| DC-053 | 2026-11-29 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 13 deletes acknowledged but not done (read back still there) — the drops-writes state again, 6 h after a restart | OPEN |
 | DC-052 | 2026-11-26 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | Push refused with 4994 "Error updating database" (restart cleared it); then a same-person push blocked by an unclaimed roster entry | FIXED |
 | DC-051 | 2026-11-23 | Glass Door (inBIO460, 192.168.7.61), Entrance (TF1700, 192.168.7.60) | Both C3 panels off the network (no ARP reply) the morning the C3 restart shipped; neither restart was ever sent | OPEN |
 | DC-050 | 2026-11-19 | Entrance (TF1700, 192.168.7.60) | Stopped answering every C3 command after the door probe's RTLOG reads on 2026-11-18 | FIXED |
@@ -127,6 +128,28 @@ Template:
 ---
 
 ## Entries
+
+### DC-053 — Gems WorkShop acknowledges deletes it does not do
+
+- **Date:** 2026-11-29
+- **Devices:** Gems WorkShop (#26, F18, 95.84.64.159:4371, over the internet)
+- **Direction:** software → device
+- **Symptom:** owner deleted GEMS employees from the system with their terminal records; Gems WorkShop kept them.
+- **What was done:** reads only (device_commands 94434, 94445; laravel.log; employees; biometric templates).
+  - 13:49–13:51 UTC, two `remove_users` batches (8 + 5 people): **0 of 13 removed**. For each the terminal acknowledged
+    the delete and the read-back still found the record (`VerificationException`, "accepted the delete … still there").
+    Rule 10 worked: nothing was reported as done.
+  - All 13 employees are **still in the system**, made inactive (the employee is deleted only once the terminal has
+    really dropped them). 10 of the 13 have their fingerprints saved in the system.
+  - Gems WorkShop was restarted at 07:38 UTC the same day (command 93668) and answered health checks throughout.
+- **Root cause:** not proven; the same F18 write-dropping state as DC-034 (Camelot) and DC-052, returning within ~6 h of
+  a restart on this unit.
+- **Fix:** owed — **(owner)** restart Gems WorkShop, then delete the 13 again (they are listed inactive). If it returns
+  this often, this unit may need firmware attention or replacement.
+- **Verified:** not yet.
+- **Evidence:** device_commands 94434, 94445 (raw_response lists each refusal); laravel.log 2026-11-29 13:50–13:51.
+- **Status:** OPEN
+- **Keywords:** Gems WorkShop, delete, remove_users, VerificationException, accepted but still there, drops writes, 4994
 
 ### DC-052 — Gems WorkShop refuses a user update with 4994
 
