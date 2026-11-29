@@ -71,7 +71,7 @@ Template:
 
 | ID | Date | Devices | Title | Status |
 |---|---|---|---|---|
-| DC-053 | 2026-11-29 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 13 deletes acknowledged but not done (read back still there) — the drops-writes state again, 6 h after a restart | OPEN |
+| DC-053 | 2026-11-29 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 13 deletes acknowledged but not done (read back still there) — the drops-writes state again, 6 h after a restart; cleared by a restart | FIXED |
 | DC-052 | 2026-11-26 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | Push refused with 4994 "Error updating database" (restart cleared it); then a same-person push blocked by an unclaimed roster entry | FIXED |
 | DC-051 | 2026-11-23 | Glass Door (inBIO460, 192.168.7.61), Entrance (TF1700, 192.168.7.60) | Both C3 panels off the network (no ARP reply) the morning the C3 restart shipped; neither restart was ever sent | OPEN |
 | DC-050 | 2026-11-19 | Entrance (TF1700, 192.168.7.60) | Stopped answering every C3 command after the door probe's RTLOG reads on 2026-11-18 | FIXED |
@@ -142,13 +142,20 @@ Template:
   - All 13 employees are **still in the system**, made inactive (the employee is deleted only once the terminal has
     really dropped them). 10 of the 13 have their fingerprints saved in the system.
   - Gems WorkShop was restarted at 07:38 UTC the same day (command 93668) and answered health checks throughout.
+  - 13:54 UTC owner restarted Gems WorkShop (command 94446, answering again after ~12 s) and deleted the 13 again.
+  - 13:55–13:56 UTC command 94457: **8 of 8 removed**, each read back gone; those 8 employees then deleted.
+  - 13:57 UTC command 94458 (the other 5): first attempt timed out (`TimeoutException`, CMD 1000, retryable) — the row
+    retried by itself and at 13:58 **removed 5 of 5**, read back gone. All 13 employees now deleted (13 audit
+    `employee.deleted` since 13:52), none refused.
 - **Root cause:** not proven; the same F18 write-dropping state as DC-034 (Camelot) and DC-052, returning within ~6 h of
-  a restart on this unit.
-- **Fix:** owed — **(owner)** restart Gems WorkShop, then delete the 13 again (they are listed inactive). If it returns
-  this often, this unit may need firmware attention or replacement.
-- **Verified:** not yet.
-- **Evidence:** device_commands 94434, 94445 (raw_response lists each refusal); laravel.log 2026-11-29 13:50–13:51.
-- **Status:** OPEN
+  a restart on this unit (07:38 restart → dropping by 13:49). A restart clears it every time so far.
+- **Fix:** operational — restart Gems WorkShop, then repeat the writes. No code change: rule 10's read-back caught every
+  dropped delete and nothing was reported as done. If it keeps returning this often, the unit needs firmware attention
+  or replacement **(owner)**.
+- **Verified:** on the terminal, 2026-11-29 13:58 UTC — all 13 removals read back absent.
+- **Evidence:** device_commands 94434, 94445 (refusals), 94446 (restart), 94457, 94458 (removed lists in raw_response);
+  laravel.log 2026-11-29 13:50–13:58.
+- **Status:** FIXED
 - **Keywords:** Gems WorkShop, delete, remove_users, VerificationException, accepted but still there, drops writes, 4994
 
 ### DC-052 — Gems WorkShop refuses a user update with 4994
