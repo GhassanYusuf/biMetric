@@ -25,7 +25,9 @@ export function useLastSync() {
         }
         try {
             const { data } = await api.background('/devices');
-            const devices = data ?? [];
+            // Switched-off terminals are neither synced nor failing (2026-11-29): the system reads none of
+            // them, and Sync now skips them too.
+            const devices = (data ?? []).filter((d) => d.is_active !== false);
 
             if (devices.length === 0) {
                 setState({ empty: true, at: null, errored: 0, total: 0, failingIds: [] });
