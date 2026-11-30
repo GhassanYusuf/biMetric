@@ -68,7 +68,7 @@ export default function DeleteEmployeeModal({ employee, onDone, onClose }) {
 
     return (
         <div
-            className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4"
+            className="fixed inset-0 overflow-y-auto z-[60] flex [align-items:safe_flex-end] justify-center bg-slate-900/40 sm:[align-items:safe_center] sm:p-4"
             onClick={() => { if (!busy) onClose(); }}
             role="presentation"
         >

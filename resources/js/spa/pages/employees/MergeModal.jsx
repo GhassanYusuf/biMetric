@@ -102,7 +102,7 @@ export default function MergeModal({ employee, onMerged, onClose }) {
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/40 p-0 sm:items-center sm:p-4"
+            className="fixed inset-0 z-50 flex [align-items:safe_flex-end] justify-center overflow-y-auto bg-slate-900/40 p-0 sm:[align-items:safe_center] sm:p-4"
             onClick={busy ? undefined : onClose}
             role="presentation"
         >

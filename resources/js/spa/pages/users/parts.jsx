@@ -129,7 +129,7 @@ export function LevelCard({ level, groups, canManage, onEdit, onDelete }) {
 function Dialog({ title, submitting, onClose, children, wide = false, labelledBy = 'users-dialog-title' }) {
     useEscapeKey(onClose, !submitting);
     return (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" onClick={submitting ? undefined : onClose} role="presentation">
+        <div className="fixed inset-0 overflow-y-auto z-50 flex [align-items:safe_flex-end] justify-center bg-slate-900/40 p-0 sm:[align-items:safe_center] sm:p-4" onClick={submitting ? undefined : onClose} role="presentation">
             <Card className={`w-full ${wide ? 'max-w-2xl' : 'max-w-md'} rounded-b-none sm:rounded-2xl`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
                 <h2 id={labelledBy} className="sr-only">{title}</h2>
                 {children}

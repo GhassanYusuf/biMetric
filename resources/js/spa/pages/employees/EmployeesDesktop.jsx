@@ -102,7 +102,7 @@ export default function EmployeesDesktop({
               * the wide table scroll inside it instead of pushing the page sideways.
               */}
             <div className="grid grid-cols-[13rem_minmax(0,1fr)] items-start gap-4 min-[1440px]:grid-cols-[17rem_minmax(0,1fr)] min-[1440px]:gap-5">
-            <div className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
+            <div className="sticky top-4 max-h-[calc(100vh-10rem)] overflow-y-auto">
                 <DepartmentTree
                     companies={companies}
                     departments={departments}
@@ -141,7 +141,7 @@ export default function EmployeesDesktop({
                 onDelete={onBulkDelete}
             />
 
-            <TableShell>
+            <TableShell fit>
                 <Thead>
                     <tr>
                         {selectable && (
@@ -164,7 +164,8 @@ export default function EmployeesDesktop({
                         <th className={`${HEAD} text-left`}>Device user ID</th>
                         <th className={`${HEAD} text-left`}>Company</th>
                         <th className={`${HEAD} text-left`}>Department</th>
-                        <th className={`${HEAD} text-left`}>Job title</th>
+                        {/* Job title gives way below 1440 px; it is on the person's card and in the export. */}
+                        <th className={`${HEAD} hidden text-left min-[1440px]:table-cell`}>Job title</th>
                         <th className={`${HEAD} text-left`}>Fingerprints</th>
                         <th className={`${HEAD} text-left`}>Card number</th>
                         <th className={`${HEAD} text-left`}>Enrolled on</th>
@@ -263,7 +264,7 @@ export default function EmployeesDesktop({
                             </td>
                             <td className={`${CELL} text-slate-600`}>{orgOf(e).company || '—'}</td>
                             <td className={`${CELL} text-slate-600`}>{orgOf(e).department || '—'}</td>
-                            <td className={`max-w-[14rem] truncate ${CELL} text-slate-600`} title={e.job_title || undefined}>{e.job_title || '—'}</td>
+                            <td className={`hidden max-w-[14rem] truncate ${CELL} text-slate-600 min-[1440px]:table-cell`} title={e.job_title || undefined}>{e.job_title || '—'}</td>
                             <td className={CELL}>
                                 <FingerprintCell employee={e} />
                             </td>

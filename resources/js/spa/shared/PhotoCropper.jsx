@@ -101,7 +101,7 @@ export default function PhotoCropper({ file, output = 460, title = 'Crop the pho
     }
 
     return (
-        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" onClick={(e) => { e.stopPropagation(); onCancel(); }} role="presentation">
+        <div className="fixed inset-0 overflow-y-auto z-[80] flex [align-items:safe_flex-end] justify-center bg-slate-900/50 p-0 sm:[align-items:safe_center] sm:p-4" onClick={(e) => { e.stopPropagation(); onCancel(); }} role="presentation">
             <Card className="w-full max-w-sm rounded-b-none p-5 sm:rounded-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="crop-title">
                 <h2 id="crop-title" className="text-base font-semibold text-slate-900">{title}</h2>
                 <p className="mt-0.5 text-xs text-slate-500">Drag to place it, zoom to fit. Arrow keys move it, + and − zoom.</p>

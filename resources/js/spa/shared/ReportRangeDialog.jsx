@@ -94,7 +94,7 @@ export default function ReportRangeDialog({ title, intro, confirmLabel, initial,
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" onClick={submitting ? undefined : onClose} role="presentation">
+        <div className="fixed inset-0 overflow-y-auto z-50 flex [align-items:safe_flex-end] justify-center bg-slate-900/40 p-0 sm:[align-items:safe_center] sm:p-4" onClick={submitting ? undefined : onClose} role="presentation">
             <Card className="w-full max-w-md rounded-b-none sm:rounded-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="report-range-title">
                 <form onSubmit={submit} className="max-h-[90vh] overflow-y-auto p-5" noValidate>
                     <h2 id="report-range-title" className="text-lg font-semibold text-slate-900">{title}</h2>

@@ -785,7 +785,7 @@ export function PageHeader({ title, subtitle, children, compact = false }) {
                 </h1>
                 {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
             </div>
-            {children && <div className="flex shrink-0 items-center gap-2" data-tour="page-actions">{children}</div>}
+            {children && <div className="flex flex-wrap items-center justify-end gap-2" data-tour="page-actions">{children}</div>}
         </div>
     );
 }
@@ -795,10 +795,17 @@ export function PageHeader({ title, subtitle, children, compact = false }) {
  * wrapper owns horizontal overflow so a wide table scrolls inside its own card
  * instead of the page, and the header row shares one treatment everywhere.
  */
-export function TableShell({ children, className = '' }) {
+/*
+| `fit` (responsive-desktop, 2026-11-30): for a long, wide table. The table scrolls inside a window-high box with
+| its header pinned, so the sideways scrollbar is on screen instead of under 100 rows (1366×768 laptops).
+*/
+export function TableShell({ children, className = '', fit = false }) {
     return (
         <Card className={`overflow-hidden ${className}`}>
-            <div className="overflow-x-auto">
+            <div className={fit
+                ? 'max-h-[calc(100vh-12rem)] overflow-auto [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-slate-50'
+                : 'overflow-x-auto'}
+            >
                 <table className="min-w-full text-sm">{children}</table>
             </div>
         </Card>

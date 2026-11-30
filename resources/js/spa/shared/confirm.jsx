@@ -81,7 +81,7 @@ function ConfirmDialog({ request, onSettle }) {
 
     return (
         <div
-            className="fixed inset-0 z-[70] flex items-end justify-center overflow-y-auto bg-slate-900/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+            className="fixed inset-0 z-[70] flex [align-items:safe_flex-end] justify-center overflow-y-auto bg-slate-900/50 p-0 backdrop-blur-sm sm:[align-items:safe_center] sm:p-4"
             onClick={() => onSettle(false)}
             role="presentation"
         >

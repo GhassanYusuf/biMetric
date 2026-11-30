@@ -89,7 +89,7 @@ export default function DevicesDesktop({
                                 <td className="px-5 py-3.5 font-mono text-xs text-slate-600">{d.ip_address}:{d.port}</td>
                                 <td className="px-5 py-3.5 text-slate-600">{PROTOCOL_LABELS[d.protocol] || d.protocol}</td>
                                 <td className="px-5 py-3.5">
-                                    <div className="flex items-center gap-1.5">
+                                    <div className="flex flex-wrap items-center gap-1.5">
                                         <SyncBadge status={d.last_sync_status} />
                                         {!d.is_active && <Badge tone="amber">Disabled</Badge>}
                                         {/* Why a push would be refused, said BEFORE it is

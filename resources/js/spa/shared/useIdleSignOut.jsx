@@ -79,7 +79,7 @@ function IdleWarning({ left, onStay, onSignOut }) {
     useEscapeKey(onStay);
     const s = Math.max(0, Math.ceil(left / 1000));
     return (
-        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" role="presentation">
+        <div className="fixed inset-0 overflow-y-auto z-[80] flex [align-items:safe_flex-end] justify-center bg-slate-900/50 p-0 sm:[align-items:safe_center] sm:p-4" role="presentation">
             <Card className="w-full max-w-sm rounded-b-none p-5 sm:rounded-2xl" role="alertdialog" aria-modal="true" aria-labelledby="idle-title" aria-describedby="idle-body">
                 <h2 id="idle-title" className="text-base font-semibold text-slate-900">Still there?</h2>
                 <p id="idle-body" className="mt-1 text-sm text-slate-600" aria-live="polite">

@@ -9,6 +9,10 @@ import { formatPunch, verifyLabel } from './parts';
 // header claiming no filters are set.
 const NO_FILTERS = { employee_id: '', device_id: '', org: '', search: '', from: '', to: '' };
 
+// Cell padding: tighter below 1440 px (responsive-desktop, 2026-11-30).
+const HEAD = 'px-3 py-3 min-[1440px]:px-5';
+const CELL = 'px-3 py-3 min-[1440px]:px-5';
+
 // Desktop attendance: filter bar + wide punch table + pager.
 export default function AttendanceDesktop({
     rows, devices, companies, departments, unassignedCount, departmentsLoaded,
@@ -42,8 +46,8 @@ export default function AttendanceDesktop({
 
             {/* The same Company › Department tree as the Employees page (2026-10-11),
                 on the left; the bar above the table narrows within it. */}
-            <div className="grid grid-cols-[15rem_minmax(0,1fr)] items-start gap-5 xl:grid-cols-[17rem_minmax(0,1fr)]">
-            <div className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
+            <div className="grid grid-cols-[13rem_minmax(0,1fr)] items-start gap-4 min-[1440px]:grid-cols-[17rem_minmax(0,1fr)] min-[1440px]:gap-5">
+            <div className="sticky top-4 max-h-[calc(100vh-10rem)] overflow-y-auto">
                 <DepartmentTree
                     companies={companies}
                     departments={departments}
@@ -56,9 +60,10 @@ export default function AttendanceDesktop({
                 />
             </div>
 
-            <div className="min-w-0 space-y-5">
+            <div className="min-w-0 space-y-4 min-[1440px]:space-y-5">
             <Card className="space-y-4 p-4">
-                <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-5">
+                {/* Dates get a fixed 10rem so dd/mm/yyyy never clips (1366 px laptops, 2026-11-30). */}
+                <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_10rem_10rem_auto]">
                     <TextField
                         label="Search"
                         placeholder="Name, code or PIN…"
@@ -81,16 +86,16 @@ export default function AttendanceDesktop({
                 </div>
             </Card>
 
-            <TableShell>
+            <TableShell fit>
                 <Thead>
                     <tr>
-                        <th className="px-5 py-3 text-left">Employee</th>
-                        <th className="px-5 py-3 text-left">Code</th>
-                        <th className="px-5 py-3 text-left">Device user ID</th>
-                        <th className="px-5 py-3 text-left">Device</th>
-                        <th className="px-5 py-3 text-left">Method</th>
-                        <th className="px-5 py-3 text-left">Date</th>
-                        <th className="px-5 py-3 text-right">Time</th>
+                        <th className={`${HEAD} text-left`}>Employee</th>
+                        <th className={`${HEAD} text-left`}>Code</th>
+                        <th className={`${HEAD} text-left`}>Device user ID</th>
+                        <th className={`${HEAD} text-left`}>Device</th>
+                        <th className={`${HEAD} text-left`}>Method</th>
+                        <th className={`${HEAD} text-left`}>Date</th>
+                        <th className={`${HEAD} text-right`}>Time</th>
                     </tr>
                 </Thead>
                 <tbody className="divide-y divide-slate-100">
@@ -132,26 +137,26 @@ export default function AttendanceDesktop({
                                     openable ? `cursor-pointer hover:bg-violet-50/40 ${FOCUS}` : 'hover:bg-slate-50/70'
                                 }`}
                             >
-                                <td className="px-5 py-3 font-medium text-slate-900">
+                                <td className={`${CELL} font-medium text-slate-900`}>
                                     {/* The person's photo, or initials (owner, 2026-11-05). */}
                                     <div className="flex items-center gap-3">
                                         <Avatar src={log.employee_photo_url} name={log.employee_name || log.terminal_user_name} />
                                         <span className="min-w-0">{log.employee_name || <UnmatchedName log={log} />}</span>
                                     </div>
                                 </td>
-                                <td className="px-5 py-3 font-mono text-xs text-slate-600">{log.employee_code || '—'}</td>
+                                <td className={`${CELL} font-mono text-xs text-slate-600`}>{log.employee_code || '—'}</td>
                                 {/* The number the terminal recorded — amber when it is not their
                                     Personnel ID (e.g. a terminal that could not move them). */}
                                 <td
-                                    className={`px-5 py-3 font-mono text-xs ${log.employee_code && String(log.device_user_id) !== String(log.employee_code) ? 'text-amber-700' : 'text-slate-600'}`}
+                                    className={`${CELL} whitespace-nowrap font-mono text-xs ${log.employee_code && String(log.device_user_id) !== String(log.employee_code) ? 'text-amber-700' : 'text-slate-600'}`}
                                     title={log.employee_code && String(log.device_user_id) !== String(log.employee_code) ? `Recorded by ${log.device_name || 'the terminal'} under ${log.device_user_id}, not their Personnel ID ${log.employee_code}` : undefined}
                                 >
                                     {log.device_user_id || '—'}
                                 </td>
-                                <td className="px-5 py-3 text-slate-600">{log.device_name || '—'}</td>
-                                <td className="px-5 py-3 text-slate-600">{verifyLabel(log.verify_method)}</td>
-                                <td className="px-5 py-3 text-slate-600">{date}</td>
-                                <td className="px-5 py-3 text-right font-semibold tabular-nums text-slate-700">{time}</td>
+                                <td className={`${CELL} text-slate-600`}>{log.device_name || '—'}</td>
+                                <td className={`${CELL} text-slate-600`}>{verifyLabel(log.verify_method)}</td>
+                                <td className={`${CELL} text-slate-600`}>{date}</td>
+                                <td className={`${CELL} text-right font-semibold tabular-nums text-slate-700`}>{time}</td>
                             </tr>
                         );
                     })}

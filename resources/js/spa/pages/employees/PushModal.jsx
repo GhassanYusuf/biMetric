@@ -144,7 +144,7 @@ export default function PushModal({ employee, devices, onSubmit, onRetry, onClos
 
     if (fixes) {
         return (
-            <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/40 p-0 sm:items-center sm:p-4" role="presentation" onClick={fixing ? undefined : onClose}>
+            <div className="fixed inset-0 z-50 flex [align-items:safe_flex-end] justify-center overflow-y-auto bg-slate-900/40 p-0 sm:[align-items:safe_center] sm:p-4" role="presentation" onClick={fixing ? undefined : onClose}>
                 <Card className="w-full max-w-md rounded-b-none sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
                     <div className="p-5">
                         <h2 className="text-lg font-semibold tracking-[-0.01em] text-slate-900">
@@ -178,7 +178,7 @@ export default function PushModal({ employee, devices, onSubmit, onRetry, onClos
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/40 p-0 sm:items-center sm:p-4"
+            className="fixed inset-0 z-50 flex [align-items:safe_flex-end] justify-center overflow-y-auto bg-slate-900/40 p-0 sm:[align-items:safe_center] sm:p-4"
             onClick={busy ? undefined : onClose}
             role="presentation"
         >

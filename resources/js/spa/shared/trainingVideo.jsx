@@ -57,7 +57,7 @@ export function TrainingVideoModal({ fromLogin, onClose }) {
 
     return (
         <div
-            className="fixed inset-0 z-[80] flex items-end justify-center overflow-y-auto bg-slate-900/60 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+            className="fixed inset-0 z-[80] flex [align-items:safe_flex-end] justify-center overflow-y-auto bg-slate-900/60 p-0 backdrop-blur-sm sm:[align-items:safe_center] sm:p-6"
             onClick={onClose}
             role="presentation"
         >
@@ -66,7 +66,7 @@ export function TrainingVideoModal({ fromLogin, onClose }) {
                 aria-modal="true"
                 aria-labelledby="training-video-title"
                 onClick={(e) => e.stopPropagation()}
-                className={`w-full max-w-4xl overflow-hidden rounded-t-2xl bg-white sm:rounded-2xl ${ELEVATION.overlay}`}
+                className={`w-full max-w-[min(56rem,calc((100vh-12rem)*16/9))] overflow-hidden rounded-t-2xl bg-white sm:rounded-2xl ${ELEVATION.overlay}`}
                 style={{ animation: 'menu-in 160ms cubic-bezier(0.16, 1, 0.3, 1)' }}
             >
                 <div className="flex items-center justify-between gap-3 px-5 py-3.5">
