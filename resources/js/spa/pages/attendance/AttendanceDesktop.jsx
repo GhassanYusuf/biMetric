@@ -89,7 +89,7 @@ export default function AttendanceDesktop({
             <TableShell fit>
                 <Thead>
                     <tr>
-                        <th className={`${HEAD} text-left`}>Employee</th>
+                        <th className={`${HEAD} min-w-[14rem] text-left`}>Employee</th>
                         <th className={`${HEAD} text-left`}>Code</th>
                         <th className={`${HEAD} text-left`}>Device user ID</th>
                         <th className={`${HEAD} text-left`}>Device</th>
@@ -144,7 +144,7 @@ export default function AttendanceDesktop({
                                         <span className="min-w-0">{log.employee_name || <UnmatchedName log={log} />}</span>
                                     </div>
                                 </td>
-                                <td className={`${CELL} font-mono text-xs text-slate-600`}>{log.employee_code || '—'}</td>
+                                <td className={`${CELL} whitespace-nowrap font-mono text-xs text-slate-600`}>{log.employee_code || '—'}</td>
                                 {/* The number the terminal recorded — amber when it is not their
                                     Personnel ID (e.g. a terminal that could not move them). */}
                                 <td
@@ -153,10 +153,10 @@ export default function AttendanceDesktop({
                                 >
                                     {log.device_user_id || '—'}
                                 </td>
-                                <td className={`${CELL} text-slate-600`}>{log.device_name || '—'}</td>
-                                <td className={`${CELL} text-slate-600`}>{verifyLabel(log.verify_method)}</td>
-                                <td className={`${CELL} text-slate-600`}>{date}</td>
-                                <td className={`${CELL} text-right font-semibold tabular-nums text-slate-700`}>{time}</td>
+                                <td className={`${CELL} whitespace-nowrap text-slate-600`}>{log.device_name || '—'}</td>
+                                <td className={`${CELL} whitespace-nowrap text-slate-600`}>{verifyLabel(log.verify_method)}</td>
+                                <td className={`${CELL} whitespace-nowrap text-slate-600`}>{date}</td>
+                                <td className={`${CELL} whitespace-nowrap text-right font-semibold tabular-nums text-slate-700`}>{time}</td>
                             </tr>
                         );
                     })}
