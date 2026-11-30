@@ -19,7 +19,7 @@ export default function EmployeeFilters({
     /*
      | Desktop widths (responsive-desktop, 2026-11-30): on the owner's 1366 px laptop the selects were squeezed
      | by the flex row until "Current staff" ran under the arrow. Each select now keeps its width (shrink-0),
-     | narrower below 1440 px, and the search takes what is left.
+     | narrower in a narrow page column (`wide:`, a container query), and the search takes what is left.
      */
     // Whole class names, never built from pieces: Tailwind only generates classes it finds written out.
     const w = (classes) => (stacked ? '' : classes);
@@ -52,7 +52,7 @@ export default function EmployeeFilters({
                         aria-label="Filter by terminal"
                         value={filters.device ?? ''}
                         onChange={(e) => set('device', e.target.value)}
-                        className={w('w-40 min-[1440px]:w-48')}
+                        className={w('w-40 wide:w-48')}
                         wrapperClassName={keep}
                     >
                         <option value="">Any</option>
@@ -75,7 +75,7 @@ export default function EmployeeFilters({
                         value={filters.role ?? ''}
                         onChange={(e) => set('role', e.target.value)}
                         disabled={filters.device === 'none'}
-                        className={w('w-36 min-[1440px]:w-44')}
+                        className={w('w-36 wide:w-44')}
                         wrapperClassName={keep}
                     >
                         <option value="">Any</option>
@@ -91,7 +91,7 @@ export default function EmployeeFilters({
                     aria-label="Filter by punches"
                     value={filters.punches ?? ''}
                     onChange={(e) => set('punches', e.target.value)}
-                    className={w('w-36 min-[1440px]:w-40')}
+                    className={w('w-36 wide:w-40')}
                     wrapperClassName={keep}
                 >
                     <option value="">Any</option>
@@ -108,7 +108,7 @@ export default function EmployeeFilters({
                         value={filters.idmatch ?? ''}
                         onChange={(e) => set('idmatch', e.target.value)}
                         disabled={filters.device === 'none'}
-                        className={w('w-44 min-[1440px]:w-52')}
+                        className={w('w-44 wide:w-52')}
                         wrapperClassName={keep}
                     >
                         <option value="">Any</option>
@@ -124,7 +124,7 @@ export default function EmployeeFilters({
                     aria-label="Filter by status"
                     value={filters.status ?? ''}
                     onChange={(e) => set('status', e.target.value)}
-                    className={w('w-36 min-[1440px]:w-44')}
+                    className={w('w-36 wide:w-44')}
                     wrapperClassName={keep}
                 >
                     <option value="">Current staff</option>

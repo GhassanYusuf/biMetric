@@ -1,5 +1,6 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
+import plugin from 'tailwindcss/plugin';
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -31,5 +32,17 @@ export default {
         },
     },
 
-    plugins: [forms],
+    plugins: [
+        forms,
+        /*
+         * `wide:` — a CONTAINER query, not a media query (responsive-desktop, 2026-11-30). It measures the
+         * desktop page column (the window minus the sidebar, `@container page` in DesktopLayout.jsx), so pages
+         * react to the room they really have: folded rail or open sidebar, 1366 laptop or 1920 monitor.
+         * 1400 px of column = a 1366 px laptop is compact either way; a 1920 monitor is wide either way.
+         * Outside the desktop column (mobile) it never matches.
+         */
+        plugin(({ addVariant }) => {
+            addVariant('wide', '@container page (min-width: 1400px)');
+        }),
+    ],
 };

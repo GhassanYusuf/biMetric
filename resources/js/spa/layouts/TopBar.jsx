@@ -39,7 +39,7 @@ export default function TopBar({ unread, onOpenPalette }) {
     const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
 
     return (
-        <header className="flex flex-wrap items-center gap-3 px-5 py-3 min-[1440px]:px-8 min-[1440px]:py-4">
+        <header className="flex flex-wrap items-center gap-3 px-5 py-3 wide:px-8 wide:py-4">
             <div className={`${PILL} min-w-0`}>
                 <div className="min-w-0 leading-tight">
                     <div className="truncate text-sm font-semibold tracking-[-0.01em] text-slate-900">
@@ -99,7 +99,7 @@ function SearchTrigger({ onClick }) {
             className={`group hidden items-center gap-2.5 rounded-2xl bg-white px-3.5 py-2.5 text-left transition-colors duration-150 lg:flex ${ELEVATION.card} ${FOCUS}`}
         >
             <Icon name="search" className="h-[18px] w-[18px] text-slate-400 transition-colors group-hover:text-violet-600" />
-            <span className="w-24 text-sm text-slate-500 min-[1440px]:w-40">Search…</span>
+            <span className="w-24 text-sm text-slate-500 wide:w-40">Search…</span>
             <kbd className="rounded-md border border-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
                 {isMac ? '⌘' : 'Ctrl'}K
             </kbd>
@@ -250,7 +250,7 @@ function SyncNowButton({ onDone }) {
                 className={`inline-flex h-10 items-center gap-2 rounded-full bg-white px-3.5 text-sm font-semibold text-slate-700 transition-colors duration-150 hover:text-violet-700 disabled:opacity-60 ${ELEVATION.card} ${FOCUS}`}
             >
                 {running ? <Spinner className="h-4 w-4 text-violet-600" /> : <Icon name="bolt" className="h-[18px] w-[18px] text-violet-600" />}
-                <span className="hidden min-[1440px]:inline">{running ? 'Syncing…' : 'Sync now'}</span>
+                <span className="hidden wide:inline">{running ? 'Syncing…' : 'Sync now'}</span>
             </button>
 
             {/*

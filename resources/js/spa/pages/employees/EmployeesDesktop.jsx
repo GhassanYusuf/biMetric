@@ -13,9 +13,9 @@ import { SelectBox, SelectionBar } from './BulkSelection';
 
 // Desktop employees: toolbar + wide data table.
 
-// Cell padding: tighter below 1440 px, where the 11 columns compete for about 1000 px (responsive-desktop, 2026-11-30).
-const HEAD = 'px-3 py-3 min-[1440px]:px-5';
-const CELL = 'px-3 py-3 min-[1440px]:px-5 min-[1440px]:py-3.5';
+// Cell padding: tighter in a narrow page column (`wide:`, a container query), where the 11 columns compete for about 1000 px (responsive-desktop, 2026-11-30).
+const HEAD = 'px-3 py-3 wide:px-5';
+const CELL = 'px-3 py-3 wide:px-5 wide:py-3.5';
 export default function EmployeesDesktop({
     rows, search, onSearch, filters, onFilters, companies, departments, unassignedCount, treeCountKind, departmentsLoaded, devices, filterDevices,
     canCreate, canDelete, canEnroll, canFingerprint, canUpdate, canReadDevice,
@@ -71,7 +71,7 @@ export default function EmployeesDesktop({
     }
 
     return (
-        <div className="space-y-4 min-[1440px]:space-y-5">
+        <div className="space-y-4 wide:space-y-5">
             <PageHeader
                 title="Employees"
                 subtitle={
@@ -101,7 +101,7 @@ export default function EmployeesDesktop({
               * page keeps the grouping in reach; min-w-0 on the right column lets
               * the wide table scroll inside it instead of pushing the page sideways.
               */}
-            <div className="grid grid-cols-[13rem_minmax(0,1fr)] items-start gap-4 min-[1440px]:grid-cols-[17rem_minmax(0,1fr)] min-[1440px]:gap-5">
+            <div className="grid grid-cols-[13rem_minmax(0,1fr)] items-start gap-4 wide:grid-cols-[17rem_minmax(0,1fr)] wide:gap-5">
             <div className="sticky top-4 max-h-[calc(100vh-10rem)] overflow-y-auto">
                 <DepartmentTree
                     companies={companies}
@@ -114,7 +114,7 @@ export default function EmployeesDesktop({
                 />
             </div>
 
-            <div className="min-w-0 space-y-4 min-[1440px]:space-y-5">
+            <div className="min-w-0 space-y-4 wide:space-y-5">
             {/* The endpoint paginates, so this table is one page of the roster. The
                 pager below says so, with the real total — a banner alone was easy to
                 read as "that is everybody" once it had been dismissed. */}
@@ -164,8 +164,8 @@ export default function EmployeesDesktop({
                         <th className={`${HEAD} text-left`}>Device user ID</th>
                         <th className={`${HEAD} text-left`}>Company</th>
                         <th className={`${HEAD} text-left`}>Department</th>
-                        {/* Job title gives way below 1440 px; it is on the person's card and in the export. */}
-                        <th className={`${HEAD} hidden text-left min-[1440px]:table-cell`}>Job title</th>
+                        {/* Job title gives way in a narrow page column (`wide:`, a container query); it is on the person's card and in the export. */}
+                        <th className={`${HEAD} hidden text-left wide:table-cell`}>Job title</th>
                         <th className={`${HEAD} text-left`}>Fingerprints</th>
                         <th className={`${HEAD} text-left`}>Card number</th>
                         <th className={`${HEAD} text-left`}>Enrolled on</th>
@@ -264,7 +264,7 @@ export default function EmployeesDesktop({
                             </td>
                             <td className={`${CELL} text-slate-600`}>{orgOf(e).company || '—'}</td>
                             <td className={`${CELL} text-slate-600`}>{orgOf(e).department || '—'}</td>
-                            <td className={`hidden max-w-[14rem] truncate ${CELL} text-slate-600 min-[1440px]:table-cell`} title={e.job_title || undefined}>{e.job_title || '—'}</td>
+                            <td className={`hidden max-w-[14rem] truncate ${CELL} text-slate-600 wide:table-cell`} title={e.job_title || undefined}>{e.job_title || '—'}</td>
                             <td className={CELL}>
                                 <FingerprintCell employee={e} />
                             </td>

@@ -9,9 +9,9 @@ import { formatPunch, verifyLabel } from './parts';
 // header claiming no filters are set.
 const NO_FILTERS = { employee_id: '', device_id: '', org: '', search: '', from: '', to: '' };
 
-// Cell padding: tighter below 1440 px (responsive-desktop, 2026-11-30).
-const HEAD = 'px-3 py-3 min-[1440px]:px-5';
-const CELL = 'px-3 py-3 min-[1440px]:px-5';
+// Cell padding: tighter in a narrow page column (`wide:`, a container query) (responsive-desktop, 2026-11-30).
+const HEAD = 'px-3 py-3 wide:px-5';
+const CELL = 'px-3 py-3 wide:px-5';
 
 // Desktop attendance: filter bar + wide punch table + pager.
 export default function AttendanceDesktop({
@@ -46,7 +46,7 @@ export default function AttendanceDesktop({
 
             {/* The same Company › Department tree as the Employees page (2026-10-11),
                 on the left; the bar above the table narrows within it. */}
-            <div className="grid grid-cols-[13rem_minmax(0,1fr)] items-start gap-4 min-[1440px]:grid-cols-[17rem_minmax(0,1fr)] min-[1440px]:gap-5">
+            <div className="grid grid-cols-[13rem_minmax(0,1fr)] items-start gap-4 wide:grid-cols-[17rem_minmax(0,1fr)] wide:gap-5">
             <div className="sticky top-4 max-h-[calc(100vh-10rem)] overflow-y-auto">
                 <DepartmentTree
                     companies={companies}
@@ -60,7 +60,7 @@ export default function AttendanceDesktop({
                 />
             </div>
 
-            <div className="min-w-0 space-y-4 min-[1440px]:space-y-5">
+            <div className="min-w-0 space-y-4 wide:space-y-5">
             <Card className="space-y-4 p-4">
                 {/* Dates get a fixed 10rem so dd/mm/yyyy never clips (1366 px laptops, 2026-11-30). */}
                 <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_10rem_10rem_auto]">

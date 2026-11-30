@@ -101,7 +101,7 @@ function NavSection({ section, unread, can, rail }) {
 
 /*
 | The sidebar folds to an icon rail (responsive-desktop, 2026-11-30). On the owner's 1366×768 laptop the full
-| 256 px sidebar left pages about 1030 px; the 72 px rail gives them about 1210 px. Below 1440 px it starts
+| 256 px sidebar left pages about 1030 px; the 72 px rail gives them about 1210 px. In a narrow page column it starts
 | folded, at 1440 and above open; once someone presses the toggle, their choice is kept for that browser.
 */
 const RAIL_KEY = 'zkt.sidebar';
@@ -167,14 +167,15 @@ export default function DesktopLayout({ unread, onOpenPalette }) {
                 </nav>
             </aside>
 
-            {/* Main column */}
-            <div className="flex min-w-0 flex-1 flex-col">
+            {/* Main column — the `page` container every `wide:` rule measures (tailwind.config.js), so the
+                top bar and the page follow the room left by the sidebar, not the window width. */}
+            <div className="flex min-w-0 flex-1 flex-col [container-name:page] [container-type:inline-size]">
                 <TopBar unread={unread} onOpenPalette={onOpenPalette} />
 
                 {/* Page content always spans the full available width — no centred
                     max-width wrapper. Wide tables get the whole viewport. Narrower
-                    gutters below 1440 px, where every pixel goes to the table. */}
-                <main className="flex-1 overflow-y-auto px-5 pb-8 min-[1440px]:px-8 min-[1440px]:pb-10">
+                    gutters in a narrow page column (`wide:`, a container query), where every pixel goes to the table. */}
+                <main className="flex-1 overflow-y-auto px-5 pb-8 wide:px-8 wide:pb-10">
                     <Outlet />
                 </main>
             </div>
