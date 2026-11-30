@@ -12,6 +12,10 @@ import { useRef, useState } from 'react';
 import { SelectBox, SelectionBar } from './BulkSelection';
 
 // Desktop employees: toolbar + wide data table.
+
+// Cell padding: tighter below 1440 px, where the 11 columns compete for about 1000 px (responsive-desktop, 2026-11-30).
+const HEAD = 'px-3 py-3 min-[1440px]:px-5';
+const CELL = 'px-3 py-3 min-[1440px]:px-5 min-[1440px]:py-3.5';
 export default function EmployeesDesktop({
     rows, search, onSearch, filters, onFilters, companies, departments, unassignedCount, treeCountKind, departmentsLoaded, devices, filterDevices,
     canCreate, canDelete, canEnroll, canFingerprint, canUpdate, canReadDevice,
@@ -67,7 +71,7 @@ export default function EmployeesDesktop({
     }
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-4 min-[1440px]:space-y-5">
             <PageHeader
                 title="Employees"
                 subtitle={
@@ -91,18 +95,13 @@ export default function EmployeesDesktop({
                 {canCreate && <Button onClick={onAdd}>+ Add employee</Button>}
             </PageHeader>
 
-            <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1">
-                <NoPunchHighlightToggle on={highlightNoPunches} onToggle={onToggleHighlightNoPunches} />
-                {canManageSettings && <AutoPushToggle on={autoPush} busy={savingAutoPush} onToggle={onToggleAutoPush} />}
-            </div>
-
             {/*
               * Tree on the left, roster on the right (2026-10-11). The tree picks the
               * group; the bar above the table narrows within it. Sticky so a long
               * page keeps the grouping in reach; min-w-0 on the right column lets
               * the wide table scroll inside it instead of pushing the page sideways.
               */}
-            <div className="grid grid-cols-[15rem_minmax(0,1fr)] items-start gap-5 xl:grid-cols-[17rem_minmax(0,1fr)]">
+            <div className="grid grid-cols-[13rem_minmax(0,1fr)] items-start gap-4 min-[1440px]:grid-cols-[17rem_minmax(0,1fr)] min-[1440px]:gap-5">
             <div className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
                 <DepartmentTree
                     companies={companies}
@@ -115,7 +114,7 @@ export default function EmployeesDesktop({
                 />
             </div>
 
-            <div className="min-w-0 space-y-5">
+            <div className="min-w-0 space-y-4 min-[1440px]:space-y-5">
             {/* The endpoint paginates, so this table is one page of the roster. The
                 pager below says so, with the real total — a banner alone was easy to
                 read as "that is everybody" once it had been dismissed. */}
@@ -125,6 +124,12 @@ export default function EmployeesDesktop({
                 filters={filters ?? {}}
                 onChange={onFilters}
                 devices={filterDevices ?? devices}
+                extra={(
+                    <>
+                        <NoPunchHighlightToggle on={highlightNoPunches} onToggle={onToggleHighlightNoPunches} />
+                        {canManageSettings && <AutoPushToggle on={autoPush} busy={savingAutoPush} onToggle={onToggleAutoPush} />}
+                    </>
+                )}
             />
 
             <SelectionBar
@@ -153,17 +158,17 @@ export default function EmployeesDesktop({
                             filters rather than pretending to be a stable id. No font
                             of its own — Thead styles every header, and a column that
                             opts out of that stops looking like part of the table. */}
-                        <th className="px-5 py-3 text-center" style={{ width: '1%' }}>No.</th>
-                        <th className="px-5 py-3 text-left">Name</th>
-                        <th className="px-5 py-3 text-left">Code</th>
-                        <th className="px-5 py-3 text-left">Device user ID</th>
-                        <th className="px-5 py-3 text-left">Company</th>
-                        <th className="px-5 py-3 text-left">Department</th>
-                        <th className="px-5 py-3 text-left">Job title</th>
-                        <th className="px-5 py-3 text-left">Fingerprints</th>
-                        <th className="px-5 py-3 text-left">Card number</th>
-                        <th className="px-5 py-3 text-left">Enrolled on</th>
-                        <th className="px-5 py-3 text-right">Punches</th>
+                        <th className={`${HEAD} text-center`} style={{ width: '1%' }}>No.</th>
+                        <th className={`${HEAD} min-w-[14rem] text-left`}>Name</th>
+                        <th className={`${HEAD} text-left`}>Code</th>
+                        <th className={`${HEAD} text-left`}>Device user ID</th>
+                        <th className={`${HEAD} text-left`}>Company</th>
+                        <th className={`${HEAD} text-left`}>Department</th>
+                        <th className={`${HEAD} text-left`}>Job title</th>
+                        <th className={`${HEAD} text-left`}>Fingerprints</th>
+                        <th className={`${HEAD} text-left`}>Card number</th>
+                        <th className={`${HEAD} text-left`}>Enrolled on</th>
+                        <th className={`${HEAD} text-right`}>Punches</th>
                     </tr>
                 </Thead>
                 <tbody>
@@ -242,8 +247,8 @@ export default function EmployeesDesktop({
                                     />
                                 </td>
                             )}
-                            <td className="px-5 py-3.5 text-center tabular-nums text-slate-600">{i + 1}</td>
-                            <td className="px-5 py-3.5">
+                            <td className={`${CELL} text-center tabular-nums text-slate-600`}>{i + 1}</td>
+                            <td className={CELL}>
                                 <div className="flex items-center gap-3">
                                     <Avatar src={e.photo_url} name={[e.name, e.last_name].filter(Boolean).join(' ')} />
                                     <span>
@@ -252,23 +257,23 @@ export default function EmployeesDesktop({
                                     </span>
                                 </div>
                             </td>
-                            <td className="px-5 py-3.5 font-mono text-xs text-slate-600">{e.employee_code}</td>
-                            <td className="px-5 py-3.5">
+                            <td className={`${CELL} whitespace-nowrap font-mono text-xs text-slate-600`}>{e.employee_code}</td>
+                            <td className={CELL}>
                                 <DeviceUserIdCell employee={e} />
                             </td>
-                            <td className="px-5 py-3.5 text-slate-600">{orgOf(e).company || '—'}</td>
-                            <td className="px-5 py-3.5 text-slate-600">{orgOf(e).department || '—'}</td>
-                            <td className="max-w-[14rem] truncate px-5 py-3.5 text-slate-600" title={e.job_title || undefined}>{e.job_title || '—'}</td>
-                            <td className="px-5 py-3.5">
+                            <td className={`${CELL} text-slate-600`}>{orgOf(e).company || '—'}</td>
+                            <td className={`${CELL} text-slate-600`}>{orgOf(e).department || '—'}</td>
+                            <td className={`max-w-[14rem] truncate ${CELL} text-slate-600`} title={e.job_title || undefined}>{e.job_title || '—'}</td>
+                            <td className={CELL}>
                                 <FingerprintCell employee={e} />
                             </td>
-                            <td className="px-5 py-3.5">
+                            <td className={CELL}>
                                 <CardCell employee={e} />
                             </td>
-                            <td className="px-5 py-3.5">
+                            <td className={CELL}>
                                 <TerminalsCell employee={e} />
                             </td>
-                            <td className="px-5 py-3.5 text-right font-medium tabular-nums text-slate-700">
+                            <td className={`${CELL} text-right font-medium tabular-nums text-slate-700`}>
                                 {highlightNoPunches && hasNoPunches(e)
                                     ? <NoPunchesBadge />
                                     : (e.attendance_logs_count ?? 0).toLocaleString()}

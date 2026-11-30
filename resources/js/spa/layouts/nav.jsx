@@ -90,6 +90,7 @@ export function Icon({ name, className = 'h-[18px] w-[18px]' }) {
         search: 'M11 4a7 7 0 105.2 11.7L21 20M11 4a7 7 0 015.2 11.7',
         globe: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c2.5 2.5 3.5 6 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-6-3.5-9s1-6.5 3.5-9z',
         chevron: 'M6 9l6 6 6-6',
+        sidebar: 'M4 5h16v14H4zM9 5v14',
         clock: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3.5 2',
         calendar: 'M7 3v3M17 3v3M4 8h16M5 6h14a1 1 0 011 1v12a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1z',
         device: 'M7 3h10a1 1 0 011 1v16a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zM9 7h6M9 11h6M10 17h4',

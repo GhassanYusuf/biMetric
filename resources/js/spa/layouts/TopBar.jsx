@@ -39,7 +39,7 @@ export default function TopBar({ unread, onOpenPalette }) {
     const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
 
     return (
-        <header className="flex flex-wrap items-center gap-3 px-8 py-4">
+        <header className="flex flex-wrap items-center gap-3 px-5 py-3 min-[1440px]:px-8 min-[1440px]:py-4">
             <div className={`${PILL} min-w-0`}>
                 <div className="min-w-0 leading-tight">
                     <div className="truncate text-sm font-semibold tracking-[-0.01em] text-slate-900">

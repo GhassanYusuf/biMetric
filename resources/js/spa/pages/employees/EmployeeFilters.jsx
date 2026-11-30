@@ -14,7 +14,16 @@ export default function EmployeeFilters({
     devices = [],
     counts = null,
     stacked = false,
+    extra = null,
 }) {
+    /*
+     | Desktop widths (responsive-desktop, 2026-11-30): on the owner's 1366 px laptop the selects were squeezed
+     | by the flex row until "Current staff" ran under the arrow. Each select now keeps its width (shrink-0),
+     | narrower below 1440 px, and the search takes what is left.
+     */
+    // Whole class names, never built from pieces: Tailwind only generates classes it finds written out.
+    const w = (classes) => (stacked ? '' : classes);
+    const keep = stacked ? '' : 'shrink-0';
     // A filter that is on should be visible as on, and clearable in one action.
     const active = Object.entries(filters).filter(([, v]) => v !== '' && v != null);
 
@@ -30,7 +39,7 @@ export default function EmployeeFilters({
                     aria-label="Search employees"
                     value={search}
                     onChange={(e) => onSearch(e.target.value)}
-                    className={stacked ? '' : 'min-w-[16rem]'}
+                    wrapperClassName={stacked ? '' : 'min-w-[12rem] flex-1 basis-56'}
                 />
 
                 {/* Department is not here: the Company › Department tree beside
@@ -43,7 +52,8 @@ export default function EmployeeFilters({
                         aria-label="Filter by terminal"
                         value={filters.device ?? ''}
                         onChange={(e) => set('device', e.target.value)}
-                        className={stacked ? '' : 'w-48'}
+                        className={w('w-40 min-[1440px]:w-48')}
+                        wrapperClassName={keep}
                     >
                         <option value="">Any</option>
                         {/* Distinct from a device id: "nowhere" is a real state — they
@@ -65,7 +75,8 @@ export default function EmployeeFilters({
                         value={filters.role ?? ''}
                         onChange={(e) => set('role', e.target.value)}
                         disabled={filters.device === 'none'}
-                        className={stacked ? '' : 'w-44'}
+                        className={w('w-36 min-[1440px]:w-44')}
+                        wrapperClassName={keep}
                     >
                         <option value="">Any</option>
                         <option value="admin">Administrator</option>
@@ -80,7 +91,8 @@ export default function EmployeeFilters({
                     aria-label="Filter by punches"
                     value={filters.punches ?? ''}
                     onChange={(e) => set('punches', e.target.value)}
-                    className={stacked ? '' : 'w-40'}
+                    className={w('w-36 min-[1440px]:w-40')}
+                    wrapperClassName={keep}
                 >
                     <option value="">Any</option>
                     <option value="none">No punches</option>
@@ -96,7 +108,8 @@ export default function EmployeeFilters({
                         value={filters.idmatch ?? ''}
                         onChange={(e) => set('idmatch', e.target.value)}
                         disabled={filters.device === 'none'}
-                        className={stacked ? '' : 'w-52'}
+                        className={w('w-44 min-[1440px]:w-52')}
+                        wrapperClassName={keep}
                     >
                         <option value="">Any</option>
                         <option value="same">Same as Personnel ID</option>
@@ -111,7 +124,8 @@ export default function EmployeeFilters({
                     aria-label="Filter by status"
                     value={filters.status ?? ''}
                     onChange={(e) => set('status', e.target.value)}
-                    className={stacked ? '' : 'w-44'}
+                    className={w('w-36 min-[1440px]:w-44')}
+                    wrapperClassName={keep}
                 >
                     <option value="">Current staff</option>
                     <option value="active">Active</option>
@@ -119,6 +133,9 @@ export default function EmployeeFilters({
                     <option value="resigned">Resigned</option>
                     <option value="all">Everyone</option>
                 </SelectField>
+
+                {/* Page-level switches (highlight, auto-push) sit at the end of the same row on a computer. */}
+                {extra && <div className="ml-auto flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 self-center">{extra}</div>}
             </div>
 
             {active.length > 0 && (

@@ -446,10 +446,11 @@ export function Pager({ pagination, onPage, loading, noun = 'results' }) {
     );
 }
 
-export function TextField({ label, error, hint, className = '', id, ...props }) {
+// wrapperClassName sizes the field inside a flex row (e.g. `shrink-0`); className styles the input itself.
+export function TextField({ label, error, hint, className = '', wrapperClassName = '', id, ...props }) {
     const inputId = id || (label ? `f-${label.replace(/\W+/g, '-').toLowerCase()}` : undefined);
     return (
-        <div className="block">
+        <div className={`block ${wrapperClassName}`}>
             {label && (
                 <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium text-slate-700">{label}</label>
             )}
@@ -601,10 +602,11 @@ export function DateField({ label, error, hint, className = '', id, value = '', 
     );
 }
 
-export function SelectField({ label, error, children, className = '', id, ...props }) {
+// wrapperClassName sizes the field inside a flex row (e.g. `shrink-0`); className styles the select itself.
+export function SelectField({ label, error, children, className = '', wrapperClassName = '', id, ...props }) {
     const selectId = id || (label ? `s-${label.replace(/\W+/g, '-').toLowerCase()}` : undefined);
     return (
-        <div className="block">
+        <div className={`block ${wrapperClassName}`}>
             {label && (
                 <label htmlFor={selectId} className="mb-1.5 block text-sm font-medium text-slate-700">{label}</label>
             )}

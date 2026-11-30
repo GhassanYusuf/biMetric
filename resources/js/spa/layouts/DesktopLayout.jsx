@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../shared/auth';
 import { FOCUS } from '../shared/theme';
@@ -29,12 +29,15 @@ function Chevron({ open }) {
 | unhighlighted while you were standing on it. Four plain siblings cost one row each
 | and have neither problem.
 */
-function NavItem({ item, unread }) {
+function NavItem({ item, unread, rail }) {
+    const count = item.to === '/notifications' ? unread.count : 0;
     return (
         <NavLink
             to={item.to}
             data-tour={`nav:${item.to}`}
-            className={({ isActive }) => `relative ${ITEM_BASE} ${isActive ? ITEM_ACTIVE : ITEM_IDLE}`}
+            title={rail ? item.label : undefined}
+            aria-label={rail ? (count > 0 ? `${item.label}, ${count} unread` : item.label) : undefined}
+            className={({ isActive }) => `relative ${ITEM_BASE} ${rail ? 'justify-center px-0' : ''} ${isActive ? ITEM_ACTIVE : ITEM_IDLE}`}
         >
             {({ isActive }) => (
                 <>
@@ -42,12 +45,14 @@ function NavItem({ item, unread }) {
                         <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-violet-600" aria-hidden="true" />
                     )}
                     <Icon name={item.icon} />
-                    <span>{item.label}</span>
-                    {item.to === '/notifications' && unread.count > 0 && (
+                    {!rail && <span>{item.label}</span>}
+                    {count > 0 && (rail ? (
+                        <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
+                    ) : (
                         <span className="ml-auto rounded-full bg-rose-500 px-1.5 text-[11px] font-semibold text-white">
-                            {unread.count}
+                            {count}
                         </span>
-                    )}
+                    ))}
                 </>
             )}
         </NavLink>
@@ -55,11 +60,22 @@ function NavItem({ item, unread }) {
 }
 
 // Collapsible section ("MENU", "WORKFORCE") — the header itself is the toggle.
-function NavSection({ section, unread, can }) {
+function NavSection({ section, unread, can, rail }) {
     const items = section.items.filter((i) => !i.permission || can(i.permission));
     const [open, setOpen] = useState(true);
 
     if (!items.length) return null;
+
+    // The icon rail has no room for headings: a hairline separates the sections and every item shows.
+    if (rail) {
+        return (
+            <div className="mb-3 space-y-1 border-b border-slate-100 pb-3 last:border-b-0" role="group" aria-label={section.label}>
+                {items.map((item) => (
+                    <NavItem key={item.to || item.label} item={item} unread={unread} rail />
+                ))}
+            </div>
+        );
+    }
 
     return (
         <div className="mb-6">
@@ -83,21 +99,70 @@ function NavSection({ section, unread, can }) {
     );
 }
 
+/*
+| The sidebar folds to an icon rail (responsive-desktop, 2026-11-30). On the owner's 1366×768 laptop the full
+| 256 px sidebar left pages about 1030 px; the 72 px rail gives them about 1210 px. Below 1440 px it starts
+| folded, at 1440 and above open; once someone presses the toggle, their choice is kept for that browser.
+*/
+const RAIL_KEY = 'zkt.sidebar';
+const WIDE = '(min-width: 1440px)';
+
+function readRailChoice() {
+    try {
+        const v = localStorage.getItem(RAIL_KEY);
+        return v === 'rail' ? true : v === 'open' ? false : null;
+    } catch {
+        return null;
+    }
+}
+
+function useSidebarRail() {
+    const [choice, setChoice] = useState(readRailChoice);
+    const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
+
+    useEffect(() => {
+        const mq = window.matchMedia(WIDE);
+        const onChange = () => setWide(mq.matches);
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+    }, []);
+
+    const rail = choice ?? !wide;
+    const toggle = useCallback(() => {
+        const next = !rail;
+        setChoice(next);
+        try { localStorage.setItem(RAIL_KEY, next ? 'rail' : 'open'); } catch { /* kept for this visit only */ }
+    }, [rail]);
+
+    return [rail, toggle];
+}
+
 // Desktop chrome: white left sidebar with collapsible labelled sections and a
 // violet active pill, plus the pill-card top bar.
 export default function DesktopLayout({ unread, onOpenPalette }) {
     const { can } = useAuth();
+    const [rail, toggleRail] = useSidebarRail();
 
     return (
         <div className="flex h-full bg-[#f6f7fb]">
             {/* Sidebar — a second, cooler neutral layer against the content canvas. */}
-            <aside className="flex w-64 shrink-0 flex-col border-r border-slate-200/70 bg-white">
-                <div className="px-6 py-5">
-                    <Logo />
+            <aside className={`flex shrink-0 flex-col border-r border-slate-200/70 bg-white transition-[width] duration-200 ${rail ? 'w-[72px]' : 'w-64'}`}>
+                <div className={`flex items-center py-5 ${rail ? 'flex-col gap-3 px-3' : 'justify-between px-6'}`}>
+                    <Logo compact={rail} />
+                    <button
+                        type="button"
+                        onClick={toggleRail}
+                        aria-label={rail ? 'Show the menu names' : 'Fold the menu to icons'}
+                        aria-expanded={!rail}
+                        title={rail ? 'Show the menu names' : 'Fold the menu to icons'}
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 ${FOCUS}`}
+                    >
+                        <Icon name="sidebar" />
+                    </button>
                 </div>
-                <nav className="flex-1 overflow-y-auto px-4 pb-4">
+                <nav className={`flex-1 overflow-y-auto pb-4 ${rail ? 'px-3' : 'px-4'}`}>
                     {NAV_SECTIONS.map((section) => (
-                        <NavSection key={section.label} section={section} unread={unread} can={can} />
+                        <NavSection key={section.label} section={section} unread={unread} can={can} rail={rail} />
                     ))}
                 </nav>
             </aside>
@@ -107,8 +172,9 @@ export default function DesktopLayout({ unread, onOpenPalette }) {
                 <TopBar unread={unread} onOpenPalette={onOpenPalette} />
 
                 {/* Page content always spans the full available width — no centred
-                    max-width wrapper. Wide tables get the whole viewport. */}
-                <main className="flex-1 overflow-y-auto px-8 pb-10">
+                    max-width wrapper. Wide tables get the whole viewport. Narrower
+                    gutters below 1440 px, where every pixel goes to the table. */}
+                <main className="flex-1 overflow-y-auto px-5 pb-8 min-[1440px]:px-8 min-[1440px]:pb-10">
                     <Outlet />
                 </main>
             </div>
