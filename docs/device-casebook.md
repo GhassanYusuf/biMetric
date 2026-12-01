@@ -148,7 +148,12 @@ Template:
   - The terminal holds no punch for any of the four between 2026-11-15 and 2026-12-01. Today's punches
     (07:05–07:06 UTC, one person after another) are the only ones under the new IDs. Under the old IDs: Vinay's
     9 punches from 2026-03-10 to 05-03 (uid 1555, already credited to him) and nothing for the other three.
-    The archive (`attendance_raw_logs`) has no other row for any of the eight IDs.
+    The archive (`attendance_raw_logs`) has no other row for any of the eight IDs on Gems WorkShop.
+  - Owner confirmed the old IDs (MONCY 2058, RAIHAN 533, SANOOJ 536); re-checked on **every** terminal,
+    imported and archived: **2058 and 533 have no punch anywhere**. 536 has 325 punches on Glass Door (C3
+    door panel) from 2022-04-04 to 2022-12-14, linked to nobody. That is a door user from four years before
+    he joined GEMS, so it was left alone: same number, different system. ID 533 was also Gobardhan's on JJs
+    (closed 2026-11-09), with no punches under it.
   - **Nothing to recover or re-credit.** If they punched there, the terminal did not store a punch. An F18
     stores no record when it does not recognise the finger, so they were probably refused at the terminal or
     punched somewhere else. **(owner)** to ask them.
