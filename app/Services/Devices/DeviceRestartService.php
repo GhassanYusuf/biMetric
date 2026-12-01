@@ -37,6 +37,12 @@ class DeviceRestartService
     {
         $this->driver->capabilities($device)->require(Capability::RESTART);
 
+        // Every restart, manual or automatic, starts RestartBeforeOperation's 30-minute quiet window
+        // (2026-12-01). Only once the column exists (the migration may not have run yet).
+        if (array_key_exists('last_restart_at', $device->getAttributes())) {
+            $device->forceFill(['last_restart_at' => now()])->saveQuietly();
+        }
+
         $this->driver->restart($device);
 
         $waited = 0;

@@ -490,6 +490,32 @@ Neither exception ever returns a partial table. A short attendance read that
 "succeeded" would silently drop punches, which is the failure this project has
 already had once.
 
+## Restart before every operation (owner, 2026-12-01)
+
+The F18s here drift into states that a restart clears every time: user writes refused with 4994/4995 or
+ACKed and then dropped (DC-034, DC-052, DC-053), and bulk reads that come back undecodable for days
+(DC-036 Camelot, DC-054 Gems WorkShop). The owner chose "restart on all devices before any operation".
+
+`RestartBeforeOperation`, called by `ProcessDeviceCommand` inside the per-device lock and before the command:
+
+- Acts when `devices.restart_before_operations` is on. That is the default for every terminal, new and
+  existing, and it is switched off in the device's edit form.
+- Acts only where `device.restart` is **CONFIRMED** for the terminal's model, which today means the F18. The
+  F22 (IMPLEMENTED), UA300 (UNKNOWN) and the C3 panels (IMPLEMENTED, never run) keep working without a
+  restart until a restart has been seen to work on that model and its level is raised (rule 9, rule 21).
+- Never before `health_check` or `restart_device`.
+- Not again within 30 minutes of `devices.last_restart_at`. Every restart stamps that column before it
+  starts, manual or automatic, so the clock job and the read a second later restart once, and the row's
+  retry after a failed restart does not restart again.
+- Unreachable (`DeviceException` from the restart) fails the command as unreachable, with the row's normal
+  retry. If the terminal ACKs and never goes away, or is not back within 180 s, the command still runs. Its
+  message starts "Tried to restart it first, but: …".
+- On success the command's message starts "Restarted first (answering again after about N s)." and
+  `raw_response.restart_first` records it.
+
+Cost: about 10–25 s more per operation, and the terminal is out during that time, so a person punching at
+that moment retries. Scheduled operations restart about four times a day per terminal.
+
 ## Undecodable is not "no data"
 
 The same principle in the template codec: an undecodable fingerprint table returns

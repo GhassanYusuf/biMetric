@@ -104,6 +104,9 @@ class Device extends Model
         'capabilities_probed_at',
         'attendance_watermark',
         'attendance_imported_total',
+        // Restart before every operation (owner, 2026-12-01; RestartBeforeOperation).
+        'restart_before_operations',
+        'last_restart_at',
     ];
 
     public const HEALTH_ONLINE = 'online';
@@ -152,6 +155,8 @@ class Device extends Model
             'log_capacity' => 'integer',
             'fingerprint_capacity' => 'integer',
             'attendance_imported_total' => 'integer',
+            'restart_before_operations' => 'boolean',
+            'last_restart_at' => 'datetime',
         ];
     }
 

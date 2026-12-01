@@ -6,6 +6,7 @@ use App\Models\AttendanceSyncRun;
 use App\Models\DeviceCommand;
 use App\Services\Devices\DeviceCommandHandler;
 use App\Services\Devices\DeviceDriverManager;
+use App\Services\Devices\RestartBeforeOperation;
 use App\Support\DeviceErrorReporter;
 use App\Support\Tenancy;
 use App\Support\Utf8;
@@ -125,9 +126,17 @@ class ProcessDeviceCommand implements ShouldQueue
         $command->markRunning();
 
         try {
+            // Restart the terminal first when its setting says so (owner, 2026-12-01; RestartBeforeOperation).
+            $restart = app(RestartBeforeOperation::class)->prepare($command);
+
             $result = $handler->handle($command);
 
-            $command->markSucceeded($result['message'], $result['raw'] ?? null);
+            $raw = $result['raw'] ?? null;
+            if ($restart !== null) {
+                $result['message'] = $restart['note'].' '.$result['message'];
+                $raw = array_merge($raw ?? [], $restart['raw']);
+            }
+            $command->markSucceeded($result['message'], $raw);
         } catch (DeviceException $e) {
             // A device/protocol failure: expected, structured, often retryable.
             //

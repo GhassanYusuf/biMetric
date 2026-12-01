@@ -30,6 +30,9 @@ class DeviceResource extends JsonResource
             // matching web_password is never sent back.
             'web_username' => $this->web_username,
             'is_active' => (bool) $this->is_active,
+            // Restart before every operation (owner, 2026-12-01). Null before the migration = on (its default).
+            'restart_before_operations' => (bool) ($this->restart_before_operations ?? true),
+            'last_restart_at' => $this->last_restart_at?->toIso8601String(),
             'last_synced_at' => $this->last_synced_at?->toIso8601String(),
             'last_sync_status' => $this->last_sync_status,
             'last_sync_error' => $this->last_sync_error,

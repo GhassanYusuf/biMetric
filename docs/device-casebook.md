@@ -163,9 +163,12 @@ Template:
     up because the terminal keeps everything. This is DC-036's Camelot pattern on a second F18.
 - **Root cause:** for the four, none on our side. For the reads: the same unit state as DC-052/DC-053, which
   a restart clears for a few hours.
-- **Fix:** none yet. Options **(owner)**: a scheduled restart of Gems WorkShop before the reads (DC-036's
-  workaround), or firmware/replacement for the unit.
-- **Verified:** counts equal on 2026-12-01 07:45 UTC (terminal 16,797 = system 16,797).
+- **Fix:** owner chose on 2026-12-01 to "restart on all devices before any operation". Built as
+  `RestartBeforeOperation`: on by default for every terminal, it acts where `device.restart` is CONFIRMED
+  (the F18s) and at most once in 30 minutes (`docs/error-handling.md`). It applies to Gems WorkShop and to
+  Camelot (DC-036). Firmware or replacement for the unit is still open **(owner)**.
+- **Verified:** counts equal on 2026-12-01 07:45 UTC (terminal 16,797 = system 16,797). The automatic restart is
+  not yet verified: the next scheduled reads after the migration should read with no undecodable records.
 - **Evidence:** device_commands 98907, 99422 (undecodable), 99537 (restart), 99538 (imported 76), 99662;
   attendance_logs / attendance_raw_logs for device 26.
 - **Status:** OPEN

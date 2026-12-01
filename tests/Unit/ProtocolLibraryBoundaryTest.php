@@ -195,6 +195,9 @@ class ProtocolLibraryBoundaryTest extends TestCase
             // a DeviceException from ping() as "still away"; reaches hardware only through
             // the contract.
             'app/Services/Devices/DeviceRestartService.php',
+            // Restart before every operation (2026-12-01): checks Capability::RESTART is CONFIRMED before
+            // restarting on its own, and lets an unreachable terminal's DeviceException through.
+            'app/Services/Devices/RestartBeforeOperation.php',
             /*
              * Adoption: reads an existing terminal's roster before it is writable.
              * Names Capability to gate the read and DeviceUser to receive what

@@ -95,6 +95,7 @@ export default function DeviceFormModal({ device, onSubmit, onClose }) {
         web_username: device?.web_username ?? '',
         web_password: '',
         is_active: device?.is_active ?? true,
+        restart_before_operations: device?.restart_before_operations ?? true,
     });
     const [errors, setErrors] = useState({});
     const [submitting, setSubmitting] = useState(false);
@@ -161,7 +162,10 @@ export default function DeviceFormModal({ device, onSubmit, onClose }) {
                 web_password: form.web_password,
             };
             // is_active is only accepted by the update endpoint.
-            if (isEdit) payload.is_active = form.is_active;
+            if (isEdit) {
+                payload.is_active = form.is_active;
+                payload.restart_before_operations = form.restart_before_operations;
+            }
 
             await onSubmit(payload);
         } catch (err) {
@@ -277,6 +281,27 @@ export default function DeviceFormModal({ device, onSubmit, onClose }) {
                                     className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-200"
                                 />
                                 <span className="text-sm text-slate-700">Active — include in scheduled syncs</span>
+                            </label>
+                        )}
+
+                        {/* Owner, 2026-12-01: restart before any operation. Acts only where restarting is
+                            confirmed for this model (device.restart); elsewhere the hint says so. */}
+                        {isEdit && (
+                            <label className="flex items-start gap-2.5">
+                                <input
+                                    type="checkbox"
+                                    checked={form.restart_before_operations}
+                                    onChange={(e) => set('restart_before_operations', e.target.checked)}
+                                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-200"
+                                />
+                                <span className="text-sm text-slate-700">
+                                    Restart before every operation
+                                    <span className="block text-xs text-slate-500">
+                                        {device?.capabilities?.['device.restart']?.confirmed
+                                            ? 'Restarts the terminal (about 10–20 s) before a read, push, delete or enrolment, unless it was restarted in the last 30 minutes.'
+                                            : 'Not used on this terminal yet: restarting has not been confirmed on this model. Operations run without a restart.'}
+                                    </span>
+                                </span>
                             </label>
                         )}
                     </div>

@@ -305,6 +305,13 @@ flow, both of which check the slot is free first.
 
 See `docs/device-identity-and-adoption.md`.
 
+## Restart before every operation
+
+Every queued device command except a health check or a restart may first restart its terminal
+(`RestartBeforeOperation`, owner 2026-12-01). Do not add a restart inside a new operation's service: it
+already happened, if the device's setting and its model's confirmed `device.restart` allow it. The rules
+are in `docs/error-handling.md`, "Restart before every operation".
+
 ## Checklist for a new device operation
 
 1. Add a `DeviceCommand::*` constant.

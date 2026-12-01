@@ -8,7 +8,7 @@ machine, or after a long gap, read this before reading code.
 Assistant memory does **not** travel between machines. This file does, because it
 is committed. That is the whole reason it exists.
 
-**Last updated: 2026-11-29**
+**Last updated: 2026-12-01**
 
 ---
 
@@ -80,7 +80,25 @@ Biometric terminals  →  OUR PRODUCT (the bridge)  →  customer's HR platform
 
 ## Where we stopped
 
-### Added 2026-11-29 (resume here, then the 2026-11-26 list below)
+### Added 2026-11-30 → 2026-12-01 (resume here)
+
+- **Responsive desktop** (merged 2026-11-30): sidebar folds to an icon rail below a 1440 px window; pages
+  use a `wide:` container query on the page column (tailwind.config.js), not window media queries.
+- **Restart before every operation** (owner, 2026-12-01: "restart on all devices before any operation"):
+  `RestartBeforeOperation`, on by default for every terminal (device edit form to switch off). It acts only
+  where `device.restart` is CONFIRMED (the F18s), at most once in 30 minutes, and never before a health check.
+  Rules: `docs/error-handling.md`. **Needs migration `2026_12_01_090000` and a queue restart.** Until then it
+  does nothing.
+- DC-054: four Gems WorkShop employees with no punches. The terminal holds none, so there is nothing to recover.
+  Gems WorkShop's reads were undecodable between restarts, which the automatic restart is meant to fix.
+
+**Open from 2026-12-01 — who owes what:**
+- **(owner)** After the migration, check the next scheduled reads of Gems WorkShop and Camelot come back
+  readable ("Restarted first …" in the device history). Then close DC-054 and DC-036.
+- **(owner)** F22 (On The Road), UA300 (Catering) and the C3 panels are not restarted automatically until one
+  manual restart has worked on each model. Restart each once from Devices when convenient.
+
+### Added 2026-11-29
 
 - **Guided tours** (`fae0a7f`): a menu tour after the first sign-in and a guide on each main page, both
   replayable from Help (?).

@@ -36,6 +36,8 @@ class UpdateDeviceRequest extends FormRequest
              */
             'timezone' => ['nullable', new ValidTimezone()],
             'is_active' => ['boolean'],
+            // Restart before every operation (owner, 2026-12-01).
+            'restart_before_operations' => ['boolean'],
         ];
     }
 }
