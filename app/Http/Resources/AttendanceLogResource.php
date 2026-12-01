@@ -33,6 +33,14 @@ class AttendanceLogResource extends JsonResource
             'original_device_user_id' => $this->original_device_user_id,
             'device_id' => $this->device_id,
             'device_name' => $this->whenLoaded('device', fn () => $this->device?->name),
+            // Punched on another company's terminal: "From Promoseven" beside the name (owner, 2026-12-01).
+            'guest_company_name' => $this->when(
+                $this->relationLoaded('employee') && $this->relationLoaded('device'),
+                fn () => \App\Services\Attendance\PunchLogQuery::guestCompanyName($this->resource, $request->input('company_id')),
+            ),
+            // Whether this user may open the person (a limited user sees a visitor's punch, not their file).
+            'employee_visible' => $this->when($this->relationLoaded('employee'), fn () => $this->employee !== null
+                && (($ids = \App\Support\CompanyAccess::ids()) === null || in_array((int) $this->employee->company_id, $ids, true))),
             'punched_at' => $this->punched_at?->toIso8601String(),
             'verify_method' => $this->verify_method,
             'status' => $this->status,

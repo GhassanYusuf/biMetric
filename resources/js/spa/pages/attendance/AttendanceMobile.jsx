@@ -140,7 +140,8 @@ export default function AttendanceMobile({
 | only a device name in it is worse than a row that does not respond.
 */
 function PunchCard({ log, onSelect }) {
-    const openable = !!log.employee_id;
+    // Rule 5: as the desktop — a visitor this user cannot open is shown, not opened.
+    const openable = !!log.employee_id && log.employee_visible !== false;
 
     return (
         <Card
@@ -162,6 +163,10 @@ function PunchCard({ log, onSelect }) {
                 <div className="truncate font-medium text-slate-900">
                     {log.employee_name || <UnmatchedName log={log} />}
                 </div>
+                {/* Rule 5: the desktop's "From …" badge (2026-12-01). */}
+                {log.guest_company_name && (
+                    <Badge tone="blue" className="mt-0.5">From {log.guest_company_name}</Badge>
+                )}
                 <div className="truncate text-xs text-slate-500">
                     {log.device_name || '—'} · {verifyLabel(log.verify_method)}
                     {log.employee_code && <span className="font-mono"> · {log.employee_code}</span>}

@@ -1,5 +1,5 @@
 import { FOCUS } from '../../shared/theme';
-import { ActionMenu, Avatar, Button, Card, DateField, EmptyState, PageHeader, Pager, SelectField, Spinner, TableShell, TextField, Thead } from '../../shared/ui';
+import { ActionMenu, Avatar, Badge, Button, Card, DateField, EmptyState, PageHeader, Pager, SelectField, Spinner, TableShell, TextField, Thead } from '../../shared/ui';
 import UnmatchedName from './UnmatchedName';
 import DepartmentTree from '../employees/DepartmentTree';
 import { formatPunch, verifyLabel } from './parts';
@@ -118,7 +118,8 @@ export default function AttendanceDesktop({
                         const { date, time } = formatPunch(log.punched_at);
                         // A punch the sync could not attribute to anybody has no
                         // employee to show, so that row is not a link.
-                        const openable = !!log.employee_id;
+                        // A visitor from a company this user cannot open is shown, not opened (2026-12-01).
+                        const openable = !!log.employee_id && log.employee_visible !== false;
 
                         return (
                             <tr
@@ -141,7 +142,15 @@ export default function AttendanceDesktop({
                                     {/* The person's photo, or initials (owner, 2026-11-05). */}
                                     <div className="flex items-center gap-3">
                                         <Avatar src={log.employee_photo_url} name={log.employee_name || log.terminal_user_name} />
-                                        <span className="min-w-0">{log.employee_name || <UnmatchedName log={log} />}</span>
+                                        <span className="min-w-0">
+                                            {log.employee_name || <UnmatchedName log={log} />}
+                                            {/* Punched on another company's terminal (owner, 2026-12-01). */}
+                                            {log.guest_company_name && (
+                                                <Badge tone="blue" className="ml-2 align-middle" title={`${log.employee_name} belongs to ${log.guest_company_name}; this punch was on ${log.device_name}.`}>
+                                                    From {log.guest_company_name}
+                                                </Badge>
+                                            )}
+                                        </span>
                                     </div>
                                 </td>
                                 <td className={`${CELL} whitespace-nowrap font-mono text-xs text-slate-600`}>{log.employee_code || '—'}</td>

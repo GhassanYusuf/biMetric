@@ -45,7 +45,7 @@
                 <tr>
                     {{-- A punch the sync could not attribute to anybody stays
                          "Unmatched" here too, rather than being dropped. --}}
-                    <td>{{ $row['name'] ?? 'Unmatched' }}</td>
+                    <td>{{ $row['name'] ?? 'Unmatched' }}@if (! empty($row['from']))<br><span style="font-size: 85%; color: #64748b;">From {{ $row['from'] }}</span>@endif</td>
                     <td class="mono">{{ $row['code'] ?? '—' }}</td>
                     <td>{{ $row['device'] ?? '—' }}</td>
                     <td>{{ $row['method'] }}</td>

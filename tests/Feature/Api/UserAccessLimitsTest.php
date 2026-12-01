@@ -66,6 +66,13 @@ class UserAccessLimitsTest extends TestCase
         Tenancy::clear();
     }
 
+    protected function tearDown(): void
+    {
+        // The limit is cached per user id; the next test's users reuse those ids.
+        CompanyAccess::forget();
+        parent::tearDown();
+    }
+
     private function user(string $email, string $role, array $extra = []): User
     {
         Tenancy::set($this->tenant->id);
@@ -195,5 +202,43 @@ class UserAccessLimitsTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors('company_ids');
         CompanyAccess::forget();
         $this->assertSame([$this->avana->id], CompanyAccess::for($finance->fresh()), 'still limited, never every company');
+    }
+
+    /**
+     * Owner, 2026-12-01: a person punching on another company's terminal is shown in both — his own company's
+     * attendance and the terminal's company's — and there marked "From PROMOSEVEN".
+     */
+    public function test_a_visitor_on_another_companys_terminal_shows_in_both_marked_with_his_company(): void
+    {
+        Tenancy::set($this->tenant->id);
+        $hotel = Device::create(['name' => 'The Seven Hotel', 'ip_address' => '192.0.2.28', 'port' => 4370, 'protocol' => Device::PROTOCOL_BINARY, 'is_active' => true, 'company_id' => $this->avana->id]);
+        $visit = AttendanceLog::create(['device_id' => $hotel->id, 'device_user_id' => '960802797', 'employee_id' => $this->ali->id, 'punched_at' => now()->subMinutes(5), 'verify_method' => 1, 'status' => 0]);
+        AttendanceLog::create(['device_id' => $hotel->id, 'device_user_id' => '77', 'employee_id' => null, 'punched_at' => now()->subMinutes(6), 'verify_method' => 1, 'status' => 0]);
+        Tenancy::clear();
+
+        // AVANA's list: Shafi (from any terminal) and Ali's punch on AVANA's terminal, marked.
+        $rows = collect($this->as($this->admin)->getJson("/api/attendance?company_id={$this->avana->id}")->assertOk()->json('data'))->keyBy('id');
+        $this->assertTrue($rows->has($visit->id));
+        $this->assertSame('PROMOSEVEN', $rows[$visit->id]['guest_company_name']);
+        $this->assertSame(['Ali', 'Shafi'], $rows->pluck('employee_name')->sort()->values()->all(), 'an unmatched punch on the terminal is not added');
+        $this->assertNull($rows->firstWhere('employee_name', 'Shafi')['guest_company_name']);
+
+        // PROMOSEVEN's list: both of Ali's punches, never marked in his own company.
+        $own = collect($this->as($this->admin)->getJson("/api/attendance?company_id={$this->promoseven->id}")->assertOk()->json('data'));
+        $this->assertCount(2, $own);
+        $this->assertSame([null, null], $own->pluck('guest_company_name')->all());
+
+        // A department is people only.
+        $this->assertSame([], collect($this->as($this->admin)->getJson("/api/attendance?department_id=999999")->json('data'))->all());
+
+        // A user limited to AVANA sees the visit, with his name and company, but may not open his file.
+        $hr = $this->user('hr7@acme.test', 'hr-manager');
+        $this->limit($hr, [$this->avana]);
+        $seen = collect($this->as($hr)->getJson('/api/attendance')->assertOk()->json('data'))->keyBy('id');
+        $this->assertTrue($seen->has($visit->id));
+        $this->assertSame('Ali', $seen[$visit->id]['employee_name']);
+        $this->assertSame('PROMOSEVEN', $seen[$visit->id]['guest_company_name']);
+        $this->assertFalse($seen[$visit->id]['employee_visible']);
+        $this->assertSame(['673', '960802797'], $seen->pluck('device_user_id')->sort()->values()->all(), 'not Ali at the Entrance, not the unmatched punch');
     }
 }

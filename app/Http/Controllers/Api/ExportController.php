@@ -108,19 +108,21 @@ class ExportController extends Controller
 
         $total = (clone $query)->count();
 
-        $logs = $query->with(['employee:id,name,last_name', 'device:id,name'])
+        $logs = $query->with(PunchLogQuery::relations(['id', 'name', 'last_name']))
             ->limit(self::MAX_ROWS)
             ->get();
 
         $tz = config('attendance.timezone');
 
-        $rows = $logs->map(function ($log) use ($tz) {
+        $rows = $logs->map(function ($log) use ($tz, $filters) {
             // punched_at is stored UTC (rule 10). Every printed time is moved to
             // office-local here, once, and the footer names the zone.
             $local = $log->punched_at?->copy()->setTimezone($tz);
 
             return [
                 'name' => $log->employee?->fullName(),
+                // On another company's terminal: said under the name, as on screen (2026-12-01).
+                'from' => PunchLogQuery::guestCompanyName($log, $filters['company_id'] ?? null),
                 'code' => $log->device_user_id,
                 'device' => $log->device?->name,
                 'method' => VerifyMethod::label($log->verify_method),

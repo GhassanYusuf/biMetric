@@ -4,6 +4,7 @@ namespace App\Services\Attendance;
 
 use App\Models\AttendanceLog;
 use App\Models\Employee;
+use App\Models\Scopes\CompanyScope;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,9 +53,19 @@ final class PunchLogQuery
             ->when(! $selfOnly && $value('employee_id') !== null, fn ($q) => $q->where('employee_id', (int) $filters['employee_id']))
             ->when($value('device_id') !== null, fn ($q) => $q->where('device_id', (int) $filters['device_id']))
             ->when($value('company_id') === 'none', fn ($q) => $q->whereHas('employee', fn ($e) => $e->whereNull('company_id')))
+            /*
+             * A company's punches are its own employees' (from any terminal) AND every punch on its own
+             * terminals by someone from another company (owner, 2026-12-01: "show the employee in both, the
+             * attendance of his company and where he punched, and mention he is from Promoseven"). The
+             * resource marks those as `guest_company_name`. A department filter stays people-only.
+             */
             ->when(
                 $value('company_id') !== null && $value('company_id') !== 'none',
-                fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('company_id', (int) $filters['company_id'])),
+                fn ($q) => $q->where(fn ($w) => $w
+                    ->whereHas('employee', fn ($e) => $e->where('company_id', (int) $filters['company_id']))
+                    ->orWhere(fn ($g) => $g
+                        ->whereNotNull('employee_id')
+                        ->whereIn('device_id', fn ($d) => $d->select('id')->from('devices')->where('company_id', (int) $filters['company_id'])))),
             )
             ->when($value('department_id') !== null, fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('department_id', (int) $filters['department_id'])))
             // Every word must match the employee's first name, last name or code, or
@@ -83,6 +94,47 @@ final class PunchLogQuery
             ->when($value('from') !== null, fn ($q) => $q->where('punched_at', '>=', self::dayStart($filters['from'])))
             ->when($value('to') !== null, fn ($q) => $q->where('punched_at', '<=', self::dayEnd($filters['to'])))
             ->latest('punched_at');
+    }
+
+    /**
+     * What a punch list loads with each punch. The employee and their company are loaded past CompanyScope:
+     * a punch on this user's terminal by someone from another company is theirs to see (CompanyScope allowed
+     * the row), and it must show that person's name and company, not "Unmatched" (2026-12-01).
+     *
+     * @param  list<string>  $employeeColumns
+     */
+    public static function relations(array $employeeColumns = ['id', 'name', 'last_name', 'employee_code', 'photo_path']): array
+    {
+        return [
+            'employee' => fn ($q) => $q->withoutGlobalScope(CompanyScope::class)->select([...$employeeColumns, 'company_id']),
+            'employee.company' => fn ($q) => $q->withoutGlobalScope(CompanyScope::class)->select(['id', 'name']),
+            'device:id,name,company_id',
+        ];
+    }
+
+    /**
+     * The visitor's own company, for "From Promoseven" beside the name (owner, 2026-12-01).
+     *
+     * Viewing one company (`$viewCompanyId`): set for a punch by someone who is not that company's, which is a
+     * punch on its terminal by a visitor. In their own company's list a person is never labelled. With no
+     * company chosen: set when the terminal belongs to another company than the person. Null for an unmatched
+     * punch or a terminal in no company. A person in no company reads "No company".
+     */
+    public static function guestCompanyName(\App\Models\AttendanceLog $log, int|string|null $viewCompanyId = null): ?string
+    {
+        $employee = $log->employee;
+        if ($employee === null) {
+            return null;
+        }
+
+        $home = $employee->company_id === null ? null : (int) $employee->company_id;
+        $where = is_numeric($viewCompanyId) ? (int) $viewCompanyId : ($log->device?->company_id === null ? null : (int) $log->device->company_id);
+
+        if ($where === null || $home === $where) {
+            return null;
+        }
+
+        return $employee->company?->name ?? 'No company';
     }
 
     /*
