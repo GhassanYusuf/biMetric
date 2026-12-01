@@ -154,6 +154,10 @@ Template:
     door panel) from 2022-04-04 to 2022-12-14, linked to nobody. That is a door user from four years before
     he joined GEMS, so it was left alone: same number, different system. ID 533 was also Gobardhan's on JJs
     (closed 2026-11-09), with no punches under it.
+  - **Confirmed from the terminal's own USB export** (owner, 2026-12-01, `1_DEC_2026_attlog.dat`, kept in
+    `draft/`, not committed): 16,797 lines from 2026-01-26 to 2026-12-01 10:06 local, every one already in the
+    system (0 missing). For the eight IDs it holds only Vinay's 9 punches under 1555 and today's 4 test
+    punches. There is nothing for 2058, 533, 536 or 851382436.
   - **Nothing to recover or re-credit.** If they punched there, the terminal did not store a punch. An F18
     stores no record when it does not recognise the finger, so they were probably refused at the terminal or
     punched somewhere else. **(owner)** to ask them.
