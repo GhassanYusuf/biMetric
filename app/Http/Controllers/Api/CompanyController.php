@@ -33,6 +33,8 @@ class CompanyController extends Controller
                 // that are active and inactive in the company card").
                 'devices as devices_active_count' => fn ($q) => $q->where('is_active', true),
                 'devices as devices_inactive_count' => fn ($q) => $q->where('is_active', false),
+                // Active and answering health checks (2026-12-01, the new card's "1 terminal online").
+                'devices as devices_online_count' => fn ($q) => $q->where('is_active', true)->where('health_status', \App\Models\Device::HEALTH_ONLINE),
             ])
             ->with('manager:id,name')
             ->orderBy('name')

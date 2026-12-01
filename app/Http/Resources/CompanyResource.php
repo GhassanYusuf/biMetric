@@ -28,6 +28,12 @@ class CompanyResource extends JsonResource
             // Its terminals, by their Active switch (2026-11-11).
             'devices_active_count' => $this->whenCounted('devices_active'),
             'devices_inactive_count' => $this->whenCounted('devices_inactive'),
+            // Terminals answering health checks now (2026-12-01): "1 terminal online" on the card.
+            'devices_online_count' => $this->whenCounted('devices_online'),
+            // Where it is (2026-12-01), for the card's map. Null = not set.
+            'location' => $this->location,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

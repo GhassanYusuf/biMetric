@@ -21,7 +21,13 @@ class Company extends Model
 {
     use BelongsToTenant, SoftDeletes, LimitedToUserCompanies;
 
-    protected $fillable = ['tenant_id', 'name', 'code', 'manager_id'];
+    protected $fillable = ['tenant_id', 'name', 'code', 'manager_id', 'location', 'latitude', 'longitude'];
+
+    /** The map pin (2026-12-01): floats, or null when no point is set. */
+    protected function casts(): array
+    {
+        return ['latitude' => 'float', 'longitude' => 'float'];
+    }
 
     /** The terminals that belong to this company (devices.company_id, 2026-11-11). */
     public function devices(): HasMany

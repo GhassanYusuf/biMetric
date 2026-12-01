@@ -50,7 +50,16 @@ export default function Organisation() {
     // employee moves, which change the head counts here.
     useMqtt(user?.tenant ? [`tenant/${user.tenant.id}/module/employees/+`] : [], () => load());
 
-    const companies = useMemo(() => buildOrg(companyRows, departmentRows), [companyRows, departmentRows]);
+    const allCompanies = useMemo(() => buildOrg(companyRows, departmentRows), [companyRows, departmentRows]);
+    // Search companies (2026-12-01 design): by company name, location or one of its departments.
+    const [search, setSearch] = useState('');
+    const companies = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        if (!q) return allCompanies;
+        return allCompanies.filter((c) => c.name.toLowerCase().includes(q)
+            || (c.location ?? '').toLowerCase().includes(q)
+            || c.departments.some((d) => d.name.toLowerCase().includes(q)));
+    }, [allCompanies, search]);
 
     /** A company's logo (2026-11-11): PNG, JPG or WEBP up to 2 MB, stored in this app only. */
     async function uploadLogo(company, file) {
@@ -126,6 +135,9 @@ export default function Organisation() {
 
     const props = {
         companies,
+        allCompanies,
+        search,
+        onSearch: setSearch,
         unassigned,
         canManage: can('departments.manage'),
         onAddCompany: () => setEditing({ kind: 'company' }),
@@ -146,7 +158,7 @@ export default function Organisation() {
                     node={editing.node ?? null}
                     kind={editing.kind}
                     companyId={editing.companyId ?? null}
-                    companies={companies}
+                    companies={allCompanies}
                     onSubmit={save}
                     onClose={() => setEditing(null)}
                 />
