@@ -1,6 +1,6 @@
 # Device casebook
 
-**Last updated: 2026-11-15**
+**Last updated: 2026-12-01**
 
 The history of every problem met between this software and the terminals — what was
 seen, what was done about it, what the cause turned out to be, how it was fixed and
@@ -71,6 +71,7 @@ Template:
 
 | ID | Date | Devices | Title | Status |
 |---|---|---|---|---|
+| DC-054 | 2026-12-01 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 4 employees with no punches since 2026-11-15: nothing missing, the terminal holds none; its scheduled reads are undecodable between restarts | OPEN |
 | DC-053 | 2026-11-29 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 13 deletes acknowledged but not done (read back still there) — the drops-writes state again, 6 h after a restart; cleared by a restart | FIXED |
 | DC-052 | 2026-11-26 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | Push refused with 4994 "Error updating database" (restart cleared it); then a same-person push blocked by an unclaimed roster entry | FIXED |
 | DC-051 | 2026-11-23 | Glass Door (inBIO460, 192.168.7.61), Entrance (TF1700, 192.168.7.60) | Both C3 panels off the network (no ARP reply) the morning the C3 restart shipped; neither restart was ever sent | OPEN |
@@ -128,6 +129,42 @@ Template:
 ---
 
 ## Entries
+
+### DC-054 — Gems WorkShop: four employees with no punches, and reads that only work after a restart
+
+- **Date:** 2026-12-01
+- **Devices:** Gems WorkShop (#26, F18, 95.84.64.159:4371, over the internet)
+- **Direction:** device → software
+- **Symptom:** owner: MONCY BABY (760491178), VINAY RAMILLI (10726306), MOHAMMAD RAIHAN MIAH ISMAIL MONDAL
+  (721507433) and MOHAMMED SANOOJ SAINULABDEEN (851382436) "were punching fine on the device" but have no
+  punches in the system. The owner read their fingerprints from the terminal the same morning.
+- **What was done:** reads only (employees, employee_device_maps, attendance_logs, attendance_raw_logs,
+  device_commands).
+  - All four have been on Gems WorkShop under their Personnel ID since 2026-11-15/16. Before that they were
+    there under old user IDs 2058, 1555, 533 and 536, closed "Removed from device". Each has 1 to 4 fingers
+    stored in the system.
+  - **The system holds every punch the terminal holds:** 16,797 on both, after the post-restart read at
+    07:41 UTC. Every Gems WorkShop punch is credited to someone (0 unlinked on any day since 11-10).
+  - The terminal holds no punch for any of the four between 2026-11-15 and 2026-12-01. Today's punches
+    (07:05–07:06 UTC, one person after another) are the only ones under the new IDs. Under the old IDs: Vinay's
+    9 punches from 2026-03-10 to 05-03 (uid 1555, already credited to him) and nothing for the other three.
+    The archive (`attendance_raw_logs`) has no other row for any of the eight IDs.
+  - **Nothing to recover or re-credit.** If they punched there, the terminal did not store a punch. An F18
+    stores no record when it does not recognise the finger, so they were probably refused at the terminal or
+    punched somewhere else. **(owner)** to ask them.
+  - **Found on the way:** since 2026-11-19, almost every scheduled read of Gems WorkShop came back undecodable,
+    4 of 4 on most days (each archives about 16,700 records). There were 11 good reads in 12 days. Punches
+    only reached the system after a restart (11-22, 11-26, 11-29, 12-01), and each post-restart read caught
+    up because the terminal keeps everything. This is DC-036's Camelot pattern on a second F18.
+- **Root cause:** for the four, none on our side. For the reads: the same unit state as DC-052/DC-053, which
+  a restart clears for a few hours.
+- **Fix:** none yet. Options **(owner)**: a scheduled restart of Gems WorkShop before the reads (DC-036's
+  workaround), or firmware/replacement for the unit.
+- **Verified:** counts equal on 2026-12-01 07:45 UTC (terminal 16,797 = system 16,797).
+- **Evidence:** device_commands 98907, 99422 (undecodable), 99537 (restart), 99538 (imported 76), 99662;
+  attendance_logs / attendance_raw_logs for device 26.
+- **Status:** OPEN
+- **Keywords:** Gems WorkShop, no punches, undecodable, could not be decoded, archived, restart, reads only after restart, 760491178, 10726306, 721507433, 851382436
 
 ### DC-053 — Gems WorkShop acknowledges deletes it does not do
 
