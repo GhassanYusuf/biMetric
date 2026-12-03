@@ -9,6 +9,7 @@ import RangeControl from '../../shared/RangeControl';
 import DashboardMobile from './DashboardMobile';
 import DashboardDesktop from './DashboardDesktop';
 import DashboardSkeleton from './DashboardSkeleton';
+import { buildOrg } from '../../shared/orgUnits';
 
 // Owns the data; delegates rendering to the device-specific presentation file.
 // Live: any punch on this tenant refreshes the KPIs with no page reload.
@@ -24,6 +25,19 @@ export default function Dashboard() {
     // Distinguishes the first paint (skeleton) from a range change or live
     // refresh (keep the old chart, dim it) so the page never flashes empty.
     const refreshing = useRef(false);
+    // Phone only (mobile redesign, 2026-12-03): "Needs attention" and "Device health" read two endpoints that
+    // already exist, /companies (people without a department or company) and /devices. The desktop never asks.
+    const [extras, setExtras] = useState(null);
+    const loadExtras = useCallback(async () => {
+        const [companies, departments, devices] = await Promise.all([
+            api.get('/companies').catch(() => null), api.get('/departments').catch(() => null), api.get('/devices').catch(() => null),
+        ]);
+        setExtras({
+            companies: companies?.data ? buildOrg(companies.data, departments?.data ?? []) : null,
+            unassigned: Number(companies?.meta?.unassigned_count ?? 0),
+            devices: devices?.data ?? null,
+        });
+    }, []);
 
     const load = useCallback(async (rangeDays) => {
         try {
@@ -49,7 +63,9 @@ export default function Dashboard() {
 
     // Live refresh on any attendance event for this tenant.
     const topics = user?.tenant ? [`tenant/${user.tenant.id}/module/attendance/+`] : [];
-    useMqtt(topics, () => load(days));
+    useMqtt(topics, () => { load(days); if (deviceClass === 'mobile') loadExtras(); });
+
+    useEffect(() => { if (deviceClass === 'mobile') loadExtras(); }, [deviceClass, loadExtras]);
 
     // The range control belongs to this page, so it is registered here and
     // unregisters on navigation rather than living permanently in the chrome.
@@ -72,5 +88,5 @@ export default function Dashboard() {
 
     const Presentation = deviceClass === 'desktop' ? DashboardDesktop : DashboardMobile;
 
-    return <Presentation data={data} days={days} onRefresh={() => load(days)} />;
+    return <Presentation data={data} days={days} extras={extras} onRefresh={() => load(days)} />;
 }
