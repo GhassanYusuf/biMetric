@@ -2,6 +2,7 @@ import '../../css/app.css';
 import { createRoot } from 'react-dom/client';
 import { registerServiceWorker } from './shared/installApp';
 import { trackVisualViewport } from './shared/viewport';
+import { installSheetGestures } from './shared/sheetGestures';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './shared/auth';
 import { ConfirmProvider } from './shared/confirm';
@@ -31,6 +32,8 @@ import App from './App';
 if (import.meta.env.PROD) registerServiceWorker();
 // Phones: size the app to what the keyboard leaves visible (shared/viewport.js).
 trackVisualViewport();
+// Phones: swipe a bottom sheet down to close it (shared/sheetGestures.js).
+installSheetGestures();
 
 createRoot(document.getElementById('spa-root')).render(
     <ErrorBoundary>

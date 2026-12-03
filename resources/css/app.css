@@ -213,3 +213,85 @@
         height: var(--app-height, 100dvh);
     }
 }
+
+/*
+| Phones: every form and dialog is a BOTTOM SHEET (owner, 2026-12-03: "make them slide from the bottom with a
+| suitable design, only for phones"). Applies to each full-screen layer that centres a card (.fixed.inset-0.flex),
+| except the search palette, which drops from the top. Desktop is untouched (this whole block is phone-only).
+|
+|   - slides up over a dimmed screen; full width; 24 px top corners; a grab handle; never taller than the
+|     visible screen (--app-height, shared/viewport.js), scrolling inside when it must
+|   - fields and buttons 48 px, inputs with 12 px corners, as the design system's
+|   - swipe the sheet down to close it (shared/sheetGestures.js); refused while it is saving, exactly as a tap
+|     outside it is
+*/
+@keyframes m-sheet-up {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+}
+@keyframes m-scrim-in {
+    from { background-color: rgb(23 21 43 / 0); }
+}
+
+@media (max-width: 767px) {
+    .fixed.inset-0.flex:not(.items-start) {
+        align-items: flex-end !important;
+        justify-content: stretch !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        background-color: rgb(23 21 43 / 0.45) !important;
+        animation: m-scrim-in 220ms ease-out both;
+    }
+
+    .fixed.inset-0.flex:not(.items-start) > * {
+        position: relative;
+        width: 100% !important;
+        max-width: none !important;
+        max-height: calc(var(--app-height, 100dvh) - 12px) !important;
+        margin: 0 !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: 24px 24px 0 0 !important;
+        padding-bottom: env(safe-area-inset-bottom);
+        font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+        box-shadow: 0 -8px 30px rgb(24 22 39 / 0.18) !important;
+        animation: m-sheet-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        will-change: transform;
+    }
+
+    /* The grab handle. */
+    .fixed.inset-0.flex:not(.items-start) > *::before {
+        content: '';
+        display: block;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        width: 40px;
+        height: 5px;
+        margin: 8px auto 2px;
+        border-radius: 999px;
+        background: #d6d5e0;
+    }
+
+    .fixed.inset-0.flex:not(.items-start) input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+    .fixed.inset-0.flex:not(.items-start) select {
+        min-height: 48px;
+        border-radius: 12px;
+    }
+
+    .fixed.inset-0.flex:not(.items-start) button:not([role='switch']):not([role='tab']):not([role='menuitem']) {
+        min-height: 44px;
+    }
+
+    .fixed.inset-0.flex:not(.items-start) [type='submit'] {
+        min-height: 48px;
+        border-radius: 12px;
+    }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+    .fixed.inset-0.flex:not(.items-start),
+    .fixed.inset-0.flex:not(.items-start) > * {
+        animation: none;
+    }
+}
