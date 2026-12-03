@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Card, EmptyState, PageHeader, Pager, Skeleton, Spinner } from '../../shared/ui';
+import { Button, Card, EmptyState, Pager, Skeleton, Spinner } from '../../shared/ui';
+import { MPageHeaderCompat as PageHeader } from '../../shared/mobile';
 import { ActionBadge, AuditFilters, ChangesView, ROW_FOCUS, subjectLabel, useOpenRows, when } from './parts';
 
 // Mobile: the same filters behind a button, entries as cards that open (rule 5).

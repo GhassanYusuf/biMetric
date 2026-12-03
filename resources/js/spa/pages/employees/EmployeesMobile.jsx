@@ -1,18 +1,26 @@
-import { Avatar, Badge, Button, Card, EmptyState, PageHeader, Pager, ActionMenu } from '../../shared/ui';
+import { Pager, ActionMenu } from '../../shared/ui';
 import AutoPushToggle from './AutoPushToggle';
 import { hasNoPunches, NoPunchesBadge, NoPunchHighlightToggle } from './NoPunchHighlight';
 import { FOCUS } from '../../shared/theme';
-import { CardCell, DeviceUserIdCell, FingerprintCell, TerminalsCell } from './enrollmentCells';
+import { CardCell, FingerprintCell, TerminalsCell, enrollmentsOf, rosterEnrollment } from './enrollmentCells';
 import EmployeeFilters from './EmployeeFilters';
 import { EmploymentBadges, orgOf } from './employeeLabels';
 import DepartmentTree from './DepartmentTree';
 import { Link } from 'react-router-dom';
 import { employeeRowActions } from './rowActions';
 import { useRef, useState } from 'react';
+import { useEscapeKey } from '../../shared/useEscapeKey';
+import { ICON, M_CARD, MAvatar, MBadge, MEmpty, MIcon, MPageHeader, MPrimary, MRoundButton, MSearch, MSegmented, MSoft } from '../../shared/mobile';
 import { SelectBox, SelectionBar } from './BulkSelection';
 
 /*
-| Mobile employees: search + stacked tap-friendly cards (no wide table).
+| Phone employees, owner's mobile redesign (2026-12-03, draft/mobile-design/s03): search pill and a filter
+| sheet, the employment control, and one card of rows grouped by first letter. Every filter, switch and
+| action the page had is still here: the tree, the filters, the no-punch highlight, auto-push, export,
+| scan / move / read live in the filter sheet; a row still opens the person's actions menu.
+| Not drawn (the list does not load it): each person's present/absent today.
+|
+| Before 2026-12-03: search + stacked tap-friendly cards (no wide table).
 |
 | Each card is three stacked bands rather than one flex row: identity, enrollment,
 | actions. The single-row version overflowed at 360px once the hand diagram and
@@ -60,69 +68,59 @@ export default function EmployeesMobile({
         setMenuFor(employee.id);
     }
 
+    const [sheet, setSheet] = useState(false);
+    useEscapeKey(() => setSheet(false), sheet);
+    const status = filters?.status ?? '';
+    const setStatus = (v) => onFilters({ ...(filters ?? {}), status: v });
+    const fullName = (e) => [e.name, e.last_name].filter(Boolean).join(' ');
+    const activeFilters = Object.entries(filters ?? {}).filter(([k, v]) => k !== 'status' && v !== '' && v != null).length;
+
+    // Rows grouped by first letter, in the order the server sent them.
+    const groups = [];
+    rows.forEach((e, i) => {
+        const letter = (fullName(e).trim()[0] ?? '#').toUpperCase();
+        const last = groups[groups.length - 1];
+        if (last && last.letter === letter) last.rows.push([e, i]);
+        else groups.push({ letter, rows: [[e, i]] });
+    });
+
     return (
         <div className="space-y-4">
-            <PageHeader
+            <MPageHeader
+                context={searching ? `${rows.length} matching` : `${(total ?? rows.length).toLocaleString()} ${status === '' ? 'current staff' : status === 'all' ? 'total' : status}`}
                 title="Employees"
-                subtitle={searching ? `${rows.length} matching` : `${(total ?? rows.length).toLocaleString()} on the roster`}
-                compact
-            >
-                {/* Rule 5: the same export as desktop — the list as filtered. */}
-                <ActionMenu label="Export" className="min-h-[38px] px-3 text-sm" items={exportItems} />
-                {canCreate && <Button onClick={onAdd} className="px-3">+ Add</Button>}
-            </PageHeader>
-
-            <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1">
-                <NoPunchHighlightToggle on={highlightNoPunches} onToggle={onToggleHighlightNoPunches} />
-                {canManageSettings && <AutoPushToggle on={autoPush} busy={savingAutoPush} onToggle={onToggleAutoPush} />}
-            </div>
-
-            {/* Rule 5: the same tree as desktop's left panel, folded into a card. */}
-            <DepartmentTree
-                variant="collapsible"
-                companies={companies}
-                departments={departments}
-                unassignedCount={unassignedCount}
-                countKind={treeCountKind}
-                loaded={departmentsLoaded}
-                value={filters?.org ?? ''}
-                onChange={(key) => onFilters({ ...(filters ?? {}), org: key })}
+                actions={canCreate && <MRoundButton icon="plus" label="Add employee" primary onClick={onAdd} />}
             />
 
-            {/* Rule 5: the same filters as desktop, stacked rather than in a row. */}
-            <EmployeeFilters
-                search={search}
-                onSearch={onSearch}
-                filters={filters ?? {}}
-                onChange={onFilters}
-                devices={filterDevices ?? devices}
-                stacked
+            <MSearch
+                value={search}
+                onChange={onSearch}
+                placeholder="Name, ID or department"
+                label="Search employees"
+                aside={<MRoundButton icon="filter" label={activeFilters ? `Filters and tools, ${activeFilters} on` : 'Filters and tools'} dot={activeFilters > 0} onClick={() => setSheet(true)} />}
             />
 
-            {/* Administrator only by default (owner, 2026-11-22): needs employees.duplicates. */}
-            {onScan && (
-                <Button variant="secondary" className="w-full" onClick={() => onScan()}>
-                    Scan for duplicates
-                </Button>
-            )}
+            {/* Employment status: the existing Status filter ('' = current staff, the default). */}
+            <MSegmented
+                label="Employment"
+                value={['', 'active', 'inactive'].includes(status) ? status : ''}
+                onChange={setStatus}
+                options={[{ value: '', label: 'Current' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]}
+            />
 
-            {onMoveTerminal && (
-                <Button variant="secondary" className="w-full" onClick={onMoveTerminal}>
-                    Move terminal to company
-                </Button>
-            )}
+            <SelectionBar
+                className="sticky top-2 z-10"
+                count={selectedIds.length}
+                pageCount={rows.length}
+                onSelectPage={onSelectPage}
+                onClear={onClearSelection}
+                onMove={onBulkMove}
+                onDelete={onBulkDelete}
+            />
 
-            {canReadDevice && (
-                <Button variant="secondary" className="w-full" loading={readingDevice} onClick={onReadFromDevice}>
-                    {readingDevice ? 'Reading terminal…' : 'Read enrollment from device'}
-                </Button>
-            )}
-
-            {/* The endpoint paginates, so this is one page of the roster. The pager
-                below carries the real total, which says it better than a banner. */}
             {rows.length === 0 ? (
-                <Card>
-                    <EmptyState
+                <div className={M_CARD}>
+                    <MEmpty
                         title={searching || filtering ? 'No matches' : 'No employees yet'}
                         hint={searching
                             ? `Nothing matches "${search.trim()}".`
@@ -131,108 +129,68 @@ export default function EmployeesMobile({
                                 : 'Import the staff list with `php artisan staff:import`, or add one by hand.'}
                         action={!searching && !filtering && (
                             <div className="flex flex-wrap justify-center gap-2">
-                                {canCreate && <Button onClick={onAdd}>+ Add your first employee</Button>}
-                                {/* Lets the report be seen before anyone is on the roster. */}
-                                <Link to="/employees/sample/report" className={`inline-flex min-h-[40px] items-center rounded-xl px-4 text-sm font-semibold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-50 ${FOCUS}`}>See a sample report</Link>
+                                {canCreate && <MPrimary onClick={onAdd}>Add your first employee</MPrimary>}
+                                <Link to="/employees/sample/report" className="inline-flex min-h-[48px] items-center rounded-xl px-4 text-[15px] font-bold text-[#4F2DBA]">See a sample report</Link>
                             </div>
                         )}
                     />
-                </Card>
+                </div>
             ) : (
-                <div className="space-y-2">
-                    {/* Ticked people and what to do with them; sticks while the cards scroll. */}
-                    <SelectionBar
-                        className="sticky top-2 z-10"
-                        count={selectedIds.length}
-                        pageCount={rows.length}
-                        onSelectPage={onSelectPage}
-                        onClear={onClearSelection}
-                        onMove={onBulkMove}
-                onDelete={onBulkDelete}
-                    />
-                    {rows.map((e, i) => (
-                        <Card
-                            key={e.id}
-                            // Matches the desktop row: the card opens the actions
-                            // menu, and is reachable by keyboard too.
-                            role="button"
-                            tabIndex={0}
-                            aria-haspopup="menu"
-                            aria-expanded={menuFor === e.id}
-                            aria-label={`Actions for ${[e.name, e.last_name].filter(Boolean).join(' ')}`}
-                            onClick={(event) => toggleMenu(event, e)}
-                            onKeyDown={(event) => {
-                                if (event.key === 'Enter' || event.key === ' ') {
-                                    event.preventDefault();
-                                    toggleMenu(event, e);
-                                } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                                    event.preventDefault();
-                                    openMenuFromKey(event, e, event.key === 'ArrowDown' ? 'first' : 'last');
-                                }
-                            }}
-                            className={`cursor-pointer p-4 active:bg-slate-50 ${
-                                highlightNoPunches && hasNoPunches(e) ? '!bg-amber-50' : ''
-                            } ${menuFor === e.id || ticked.has(e.id) ? 'bg-violet-50/60' : ''} ${FOCUS}`}
-                        >
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="flex min-w-0 items-baseline gap-2.5">
-                                    {selectable && (
-                                        <SelectBox
-                                            className="h-5 w-5 shrink-0 self-center"
-                                            checked={ticked.has(e.id)}
-                                            onChange={(on) => onToggleSelect(e.id, on)}
-                                            label={`Select ${[e.name, e.last_name].filter(Boolean).join(' ')}`}
-                                        />
-                                    )}
-                                    {/* Rule 5: the desktop "No." column, same number.
-                                        Cards are already visually discrete, so they get
-                                        the number but not the stripe — and `active:` is
-                                        the touch equivalent of the desktop hover. */}
-                                    <span className="shrink-0 tabular-nums text-slate-600">{i + 1}</span>
-                                    {/* Rule 5: the same photo as the desktop name cell. */}
-                                    <Avatar src={e.photo_url} name={[e.name, e.last_name].filter(Boolean).join(' ')} size="h-10 w-10" />
-                                    <div className="min-w-0">
-                                        <div className="truncate font-semibold text-slate-900">{[e.name, e.last_name].filter(Boolean).join(" ")}</div>
-                                        <div className="font-mono text-xs text-slate-500">{e.employee_code}</div>
-                                        {/* Rule 5: the desktop "Device user ID" column. */}
-                                        <div className="mt-0.5 flex items-baseline gap-1 text-xs">
-                                            <span className="text-slate-500">Device ID</span>
-                                            <DeviceUserIdCell employee={e} />
-                                        </div>
+                <div className={`${M_CARD} overflow-hidden`}>
+                    {groups.map((g) => (
+                        <div key={`${g.letter}-${g.rows[0][1]}`}>
+                            <div className="px-4 pb-1 pt-3 text-xs font-bold text-[#6B6980]" aria-hidden="true">{g.letter}</div>
+                            {g.rows.map(([e]) => {
+                                const inactive = !e.is_active;
+                                const org = orgOf(e);
+                                return (
+                                    <div
+                                        key={e.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        aria-haspopup="menu"
+                                        aria-expanded={menuFor === e.id}
+                                        aria-label={`Actions for ${fullName(e)}`}
+                                        onClick={(event) => toggleMenu(event, e)}
+                                        onKeyDown={(event) => {
+                                            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleMenu(event, e); }
+                                            else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); openMenuFromKey(event, e, event.key === 'ArrowDown' ? 'first' : 'last'); }
+                                        }}
+                                        className={`flex min-h-[64px] cursor-pointer items-center gap-3 border-t border-[#F0EFF5] px-4 py-2.5 first:border-t-0 active:bg-[#F7F7FB] ${
+                                            highlightNoPunches && hasNoPunches(e) ? 'bg-[#FEF0D4]/60' : ''
+                                        } ${menuFor === e.id || ticked.has(e.id) ? 'bg-[#F0EBFF]' : ''} ${FOCUS}`}
+                                    >
+                                        {selectable && (
+                                            <SelectBox className="h-5 w-5 shrink-0" checked={ticked.has(e.id)} onChange={(on) => onToggleSelect(e.id, on)} label={`Select ${fullName(e)}`} />
+                                        )}
+                                        <span className={inactive ? 'opacity-60' : ''}><MAvatar id={e.id} name={fullName(e)} src={e.photo_url} /></span>
+                                        <span className={`min-w-0 flex-1 ${inactive ? 'opacity-60' : ''}`}>
+                                            <span className="block truncate text-[15px] font-semibold text-[#17152B]">{fullName(e)}</span>
+                                            <span className="block truncate text-xs text-[#6B6980]">
+                                                {[org.department || org.company, `#${e.employee_code}`].filter(Boolean).join(' · ')}
+                                                {highlightNoPunches && hasNoPunches(e) ? '' : ` · ${(e.attendance_logs_count ?? 0).toLocaleString()} punches`}
+                                            </span>
+                                            {/* Enrolment and terminals, as the old card showed them, when there is any. */}
+                                            {(enrollmentsOf(e).length > 0 || rosterEnrollment(e).read) && (
+                                                <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                                                    <FingerprintCell employee={e} />
+                                                    <CardCell employee={e} />
+                                                    <TerminalsCell employee={e} />
+                                                </span>
+                                            )}
+                                        </span>
+                                        <span className="flex shrink-0 flex-col items-end gap-1">
+                                            {highlightNoPunches && hasNoPunches(e) && <NoPunchesBadge />}
+                                            {inactive && <MBadge dashed>Inactive</MBadge>}
+                                            <EmploymentBadges employee={e} />
+                                        </span>
+                                        <MIcon d={ICON.chevron} className="h-5 w-5 shrink-0 text-[#77758B]" />
                                     </div>
-                                </div>
-                                <div className="shrink-0 text-right text-xs tabular-nums text-slate-500">
-                                    {highlightNoPunches && hasNoPunches(e)
-                                        ? <NoPunchesBadge />
-                                        : `${(e.attendance_logs_count ?? 0).toLocaleString()} punches`}
-                                </div>
-                            </div>
-
-                            {/* Rule 5: the desktop Company, Department and Job title columns. */}
-                            {(orgOf(e).company || e.job_title || e.resigned_at || e.employment_type === 'part_time') && (
-                                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                                    {orgOf(e).company && (
-                                        <Badge tone="violet">{[orgOf(e).company, orgOf(e).department].filter(Boolean).join(' › ')}</Badge>
-                                    )}
-                                    <EmploymentBadges employee={e} />
-                                    {e.job_title && <span className="min-w-0 truncate text-xs text-slate-600">{e.job_title}</span>}
-                                </div>
-                            )}
-
-                            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-3">
-                                <FingerprintCell employee={e} />
-                                <CardCell employee={e} />
-                            </div>
-
-                            {/* Rule 5: the desktop "Enrolled on" column, same data, stacked. */}
-                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                <TerminalsCell employee={e} />
-                            </div>
-                        </Card>
+                                );
+                            })}
+                        </div>
                     ))}
 
-                    {/* One menu for the whole list, anchored to the card that opened it
-                        — the same list as the desktop row, from the same source. */}
                     {menuRow && (
                         <ActionMenu
                             key={menuRow.id}
@@ -250,7 +208,47 @@ export default function EmployeesMobile({
                 </div>
             )}
 
+            {rows.length > 0 && (
+                <p className="text-center text-[13px] text-[#6B6980]">Showing {rows.length.toLocaleString()} of {(total ?? rows.length).toLocaleString()}</p>
+            )}
             <Pager pagination={pagination} onPage={onPage} loading={loading} noun="employees" />
+
+            {/* Filters and tools: everything the old phone page showed above the list. */}
+            {sheet && (
+                <div className="fixed inset-0 z-30 flex items-end bg-[#17152B]/40" onClick={() => setSheet(false)} role="presentation">
+                    <div role="dialog" aria-modal="true" aria-label="Filters and tools" onClick={(ev) => ev.stopPropagation()} className="max-h-[88vh] w-full overflow-y-auto rounded-t-[24px] bg-[#F7F7FB] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3">
+                        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#D6D5E0]" aria-hidden="true" />
+                        <div className="mb-3 flex items-center justify-between">
+                            <h2 className="text-lg font-extrabold">Filters &amp; tools</h2>
+                            <MRoundButton icon="close" label="Close" onClick={() => setSheet(false)} />
+                        </div>
+                        <div className="space-y-4">
+                            <DepartmentTree
+                                variant="collapsible"
+                                companies={companies}
+                                departments={departments}
+                                unassignedCount={unassignedCount}
+                                countKind={treeCountKind}
+                                loaded={departmentsLoaded}
+                                value={filters?.org ?? ''}
+                                onChange={(key) => onFilters({ ...(filters ?? {}), org: key })}
+                            />
+                            <EmployeeFilters search={search} onSearch={onSearch} filters={filters ?? {}} onChange={onFilters} devices={filterDevices ?? devices} stacked />
+                            <div className={`${M_CARD} space-y-3 p-4`}>
+                                <NoPunchHighlightToggle on={highlightNoPunches} onToggle={onToggleHighlightNoPunches} />
+                                {canManageSettings && <AutoPushToggle on={autoPush} busy={savingAutoPush} onToggle={onToggleAutoPush} />}
+                            </div>
+                            <div className="grid gap-2">
+                                <ActionMenu label="Export" className="min-h-[48px] w-full justify-center px-4 text-sm" items={exportItems} />
+                                {onScan && <MSoft onClick={() => { setSheet(false); onScan(); }}>Scan for duplicates</MSoft>}
+                                {onMoveTerminal && <MSoft onClick={() => { setSheet(false); onMoveTerminal(); }}>Move terminal to company</MSoft>}
+                                {canReadDevice && <MSoft onClick={onReadFromDevice} disabled={readingDevice}>{readingDevice ? 'Reading terminal…' : 'Read enrollment from device'}</MSoft>}
+                            </div>
+                            <MPrimary className="w-full" onClick={() => setSheet(false)}>Show {(total ?? rows.length).toLocaleString()} employees</MPrimary>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

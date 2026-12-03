@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, EmptyState, PageHeader, SelectField } from '../../shared/ui';
+import { Badge, Button, Card, EmptyState, SelectField } from '../../shared/ui';
+import { MPageHeaderCompat as PageHeader } from '../../shared/mobile';
 import { FOCUS } from '../../shared/theme';
 import { EventTrail, FINGER_NAMES } from './enrollmentParts';
 import { SESSION_STATUSES, SessionStatusBadge, shortTime } from './statusParts';

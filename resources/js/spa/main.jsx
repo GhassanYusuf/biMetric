@@ -1,5 +1,6 @@
 import '../../css/app.css';
 import { createRoot } from 'react-dom/client';
+import { registerServiceWorker } from './shared/installApp';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './shared/auth';
 import { ConfirmProvider } from './shared/confirm';
@@ -25,6 +26,9 @@ import App from './App';
 // It cannot use the toast (the provider it would need may be the thing that
 // broke), so it only renders its recovery screen. The inner boundary handles
 // everything below, and re-keys on the route so navigation recovers.
+// Installable app (2026-12-03): the service worker only in a built app, never under the Vite dev server.
+if (import.meta.env.PROD) registerServiceWorker();
+
 createRoot(document.getElementById('spa-root')).render(
     <ErrorBoundary>
         <BrowserRouter basename="/app">

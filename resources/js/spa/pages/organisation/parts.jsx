@@ -125,7 +125,7 @@ function Figure({ value, label, warn = false }) {
 }
 
 /** A department as a chip; a manager opens its Edit / Delete menu from it. */
-function DepartmentChip({ department, canManage, onEdit, onDelete }) {
+export function DepartmentChip({ department, canManage, onEdit, onDelete }) {
     const [open, setOpen] = useState(false);
     const anchor = useRef(null);
     const count = Number(department.employees_count ?? 0);
@@ -172,8 +172,6 @@ function DepartmentChip({ department, canManage, onEdit, onDelete }) {
 
 /** One company, as the 2026-12-01 design draws it. */
 export function CompanyCard({ company, canManage, onAddDepartment, onEdit, onDelete, onLogo, onRemoveLogo }) {
-    // A hidden file input behind "Add logo" (2026-11-11).
-    const file = useRef(null);
     const ppl = Number(company.employees_count ?? 0);
     const direct = Number(company.direct ?? 0);
 
@@ -187,29 +185,7 @@ export function CompanyCard({ company, canManage, onAddDepartment, onEdit, onDel
                     <h2 className="truncate text-base font-semibold text-slate-900">{company.name}</h2>
                     <TerminalsLine company={company} />
                 </div>
-                {canManage && (
-                    <>
-                        <input
-                            ref={file}
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            className="hidden"
-                            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onLogo?.(company, f); }}
-                        />
-                        <ActionMenu
-                            dots
-                            className="border-transparent"
-                            label={`Actions for ${company.name}`}
-                            items={[
-                                { key: 'edit', label: 'Edit name and location', onSelect: () => onEdit(company, 'company') },
-                                { key: 'logo', label: company.logo_url ? 'Change logo' : 'Add logo', onSelect: () => file.current?.click() },
-                                company.logo_url && { key: 'nologo', label: 'Remove logo', onSelect: () => onRemoveLogo?.(company) },
-                                { separator: true, key: 'sep' },
-                                { key: 'delete', label: 'Delete company', tone: 'danger', onSelect: () => onDelete(company, 'company') },
-                            ]}
-                        />
-                    </>
-                )}
+                {canManage && <CompanyActions company={company} onEdit={onEdit} onDelete={onDelete} onLogo={onLogo} onRemoveLogo={onRemoveLogo} />}
             </div>
 
             <div className="flex divide-x divide-slate-200/70 rounded-xl bg-slate-50">
@@ -254,5 +230,34 @@ export function OrgSummary({ companies, unassigned }) {
             <span className={`${chip} bg-white text-slate-700 ring-1 ring-slate-200`}>{people(ppl)}</span>
             {noDept > 0 && <span className={`${chip} bg-amber-50 text-amber-800 ring-1 ring-amber-200`}>{noDept.toLocaleString()} without a department</span>}
         </div>
+    );
+}
+
+/** The company's ⋯ menu: edit name and location, logo, delete (shared by the card and the phone list). */
+export function CompanyActions({ company, onEdit, onDelete, onLogo, onRemoveLogo }) {
+    // A hidden file input behind "Add logo" (2026-11-11).
+    const file = useRef(null);
+    return (
+        <>
+            <input
+                ref={file}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onLogo?.(company, f); }}
+            />
+            <ActionMenu
+                dots
+                className="border-transparent"
+                label={`Actions for ${company.name}`}
+                items={[
+                    { key: 'edit', label: 'Edit name and location', onSelect: () => onEdit(company, 'company') },
+                    { key: 'logo', label: company.logo_url ? 'Change logo' : 'Add logo', onSelect: () => file.current?.click() },
+                    company.logo_url && { key: 'nologo', label: 'Remove logo', onSelect: () => onRemoveLogo?.(company) },
+                    { separator: true, key: 'sep' },
+                    { key: 'delete', label: 'Delete company', tone: 'danger', onSelect: () => onDelete(company, 'company') },
+                ]}
+            />
+        </>
     );
 }

@@ -1,3 +1,4 @@
+import { MRoundButton } from '../../shared/mobile';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../../shared/api';
 import { Button, Card, DateField, SelectField, Spinner, TextField } from '../../shared/ui';
@@ -669,11 +670,23 @@ export default function EmployeeFormModal({
               | makes the dialog jump; the panel scrolls, the footer stays put.
             */}
             <Card
-                className="flex h-[92vh] w-full max-w-[64rem] flex-col rounded-b-none sm:h-[min(92vh,700px)] sm:rounded-2xl"
+                className="flex h-[92vh] w-full max-w-[64rem] flex-col rounded-b-none max-md:h-[100dvh] max-md:rounded-none max-md:bg-[#F7F7FB] max-md:font-['Inter',ui-sans-serif,system-ui,sans-serif] sm:h-[min(92vh,700px)] sm:rounded-2xl"
                 onClick={(e) => e.stopPropagation()}
             >
                 <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" noValidate>
-                    <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
+                    {/* Phone header (owner's mobile redesign, 2026-12-03, s05): close, overline, title, required note.
+                        The desktop title bar below is unchanged and hidden on phones. */}
+                    <div className="px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] md:hidden">
+                        <div className="flex items-center gap-3">
+                            <MRoundButton icon="close" label="Close" onClick={busy ? undefined : close} />
+                            <div className="min-w-0">
+                                <p className="text-[13px] text-[#6B6980]">Employee</p>
+                                <h2 className="truncate text-[22px] font-extrabold tracking-[-0.025em] text-[#17152B]">{isEdit ? 'Edit employee' : 'Add employee'}</h2>
+                            </div>
+                        </div>
+                        <p className="mt-2 text-[13px] text-[#6B6980]">Fields marked <span className="text-[#C91B1D]">*</span> are required.</p>
+                    </div>
+                    <div className="hidden items-center justify-between gap-3 px-5 pb-3 pt-4 md:flex">
                         <h2 className="truncate text-base font-semibold tracking-[-0.01em] text-slate-900">
                             {isEdit ? `Edit ${employee.name}` : 'Add employee'}
                         </h2>
@@ -692,7 +705,7 @@ export default function EmployeeFormModal({
 
                     <Tabs tab={tab} onTab={setTab} hasError={tabHasError} accessCount={onTerminals.length} />
 
-                    <fieldset disabled={!!outcome} className="mx-3 min-h-0 flex-1 overflow-y-auto rounded-b-xl rounded-tr-xl border border-slate-200 p-4 sm:mx-5 sm:p-6">
+                    <fieldset disabled={!!outcome} className="mx-3 min-h-0 flex-1 overflow-y-auto rounded-b-xl rounded-tr-xl border border-slate-200 p-4 max-md:rounded-[20px] max-md:border-0 max-md:bg-white max-md:shadow-[0_1px_2px_#1816270d,0_2px_8px_#18162712] sm:mx-5 sm:p-6">
                         {/*
                           | Personnel profile: two label-left columns read top to bottom,
                           | photo on the right, fingerprints underneath. `grid-flow-col` with
@@ -1119,7 +1132,7 @@ export default function EmployeeFormModal({
                                     />
                                 )}
                             </div>
-                            <div className="flex shrink-0 justify-end gap-2">
+                            <div className="flex shrink-0 justify-end gap-2 max-md:w-full">
                                 {outcome ? (
                                     <>
                                         {failedIds.length > 0 && onRetry && (
@@ -1131,10 +1144,10 @@ export default function EmployeeFormModal({
                                     </>
                                 ) : (
                                     <>
-                                        <Button type="submit" className="sm:min-w-[8rem]" loading={submitting}>
+                                        <Button type="submit" className="max-md:min-h-[48px] max-md:flex-1 max-md:!bg-[#673DE6] sm:min-w-[8rem]" loading={submitting}>
                                             {submitting ? (isEdit ? 'Saving…' : 'Adding…') : isEdit ? 'Save' : 'Add'}
                                         </Button>
-                                        <Button type="button" variant="secondary" className="sm:min-w-[8rem]" onClick={onClose} disabled={submitting}>Cancel</Button>
+                                        <Button type="button" variant="secondary" className="max-md:order-first max-md:min-h-[48px] max-md:flex-1 max-md:!border-[#673DE6] max-md:!text-[#4F2DBA] sm:min-w-[8rem]" onClick={onClose} disabled={submitting}>Cancel</Button>
                                     </>
                                 )}
                             </div>
