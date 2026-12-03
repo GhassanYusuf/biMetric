@@ -21,8 +21,16 @@ export function trackVisualViewport() {
         root.style.setProperty('--app-height', `${Math.round(vv.height)}px`);
         root.style.setProperty('--vv-top', `${Math.round(vv.offsetTop)}px`);
         const open = tallest - vv.height > 120;
+        const wasOpen = root.dataset.keyboard === 'open';
         if (open) root.dataset.keyboard = 'open';
         else delete root.dataset.keyboard;
+        // Just opened: keep the field being typed into in the middle of what is still visible.
+        if (open && !wasOpen) {
+            setTimeout(() => {
+                const el = document.activeElement;
+                if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }, 80);
+        }
     };
 
     vv.addEventListener('resize', update);

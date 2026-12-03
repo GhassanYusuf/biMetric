@@ -45,7 +45,50 @@ export default function TransferPicker({
     ];
 
     return (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-stretch">
+        <>
+        {/* Phones (2026-12-03): one list with a switch per row, the same choice without the arrows.
+            Same onChange, same locked rows (a locked row cannot be switched off). Desktop below unchanged. */}
+        <div className="md:hidden">
+            <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-semibold text-[#17152B]">{titles.right} · {authorized.length}</span>
+                <span className="flex gap-3 text-[13px] font-semibold text-[#4F2DBA]">
+                    <button type="button" disabled={disabled || available.length === 0} onClick={() => move(available.map((l) => l.id), true)} className={`min-h-[44px] disabled:opacity-40 ${FOCUS}`}>All</button>
+                    <button type="button" disabled={disabled || authorized.every((l) => locked.includes(l.id))} onClick={() => move(authorized.map((l) => l.id), false)} className={`min-h-[44px] disabled:opacity-40 ${FOCUS}`}>None</button>
+                </span>
+            </div>
+            {items.length === 0 ? (
+                <p className="rounded-xl bg-[#F7F7FB] px-4 py-3 text-sm text-[#6B6980]">{empty.left}</p>
+            ) : (
+                <ul className="divide-y divide-[#F0EFF5] overflow-hidden rounded-[16px] border border-[#E8E7EF]">
+                    {items.map((l) => {
+                        const on = selected.includes(l.id);
+                        const isLocked = on && locked.includes(l.id);
+                        return (
+                            <li key={l.id}>
+                                <label className={`flex min-h-[56px] items-center gap-3 px-4 py-2 ${disabled || isLocked ? 'opacity-60' : ''}`}>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-[15px] font-semibold text-[#17152B]">{l.name}</span>
+                                        {l.detail && <span className="block truncate text-xs text-[#6B6980]">{l.detail}</span>}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={on}
+                                        aria-label={`${l.name}: ${on ? 'on it' : 'not on it'}`}
+                                        disabled={disabled || isLocked}
+                                        onClick={() => move([l.id], !on)}
+                                        className={`relative inline-flex h-7 w-[46px] shrink-0 items-center rounded-full transition-colors motion-reduce:transition-none ${on ? 'bg-[#673DE6]' : 'bg-[#D6D5E0]'} ${FOCUS}`}
+                                    >
+                                        <span className={`inline-block h-6 w-6 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${on ? 'translate-x-[20px]' : 'translate-x-0.5'}`} />
+                                    </button>
+                                </label>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </div>
+        <div className="hidden grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-stretch md:grid">
             <LevelList
                 title={titles.left}
                 columns={columns}
@@ -85,6 +128,7 @@ export default function TransferPicker({
                 disabled={disabled}
             />
         </div>
+        </>
     );
 }
 

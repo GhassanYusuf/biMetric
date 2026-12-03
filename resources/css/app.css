@@ -301,3 +301,10 @@
         animation: none;
     }
 }
+
+/* Phones, keyboard open: what only takes room away from the field being typed into steps aside (2026-12-03). */
+@media (max-width: 767px) {
+    html[data-keyboard='open'] .m-hide-on-keyboard {
+        display: none !important;
+    }
+}

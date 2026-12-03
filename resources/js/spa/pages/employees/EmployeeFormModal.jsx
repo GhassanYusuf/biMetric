@@ -684,7 +684,7 @@ export default function EmployeeFormModal({
                                 <h2 className="truncate text-[22px] font-extrabold tracking-[-0.025em] text-[#17152B]">{isEdit ? 'Edit employee' : 'Add employee'}</h2>
                             </div>
                         </div>
-                        <p className="mt-2 text-[13px] text-[#6B6980]">Fields marked <span className="text-[#C91B1D]">*</span> are required.</p>
+                        <p className="m-hide-on-keyboard mt-2 text-[13px] text-[#6B6980]">Fields marked <span className="text-[#C91B1D]">*</span> are required.</p>
                     </div>
                     <div className="hidden items-center justify-between gap-3 px-5 pb-3 pt-4 md:flex">
                         <h2 className="truncate text-base font-semibold tracking-[-0.01em] text-slate-900">
@@ -705,7 +705,7 @@ export default function EmployeeFormModal({
 
                     <Tabs tab={tab} onTab={setTab} hasError={tabHasError} accessCount={onTerminals.length} />
 
-                    <fieldset disabled={!!outcome} className="mx-3 min-h-0 flex-1 overflow-y-auto rounded-b-xl rounded-tr-xl border border-slate-200 p-4 max-md:rounded-[20px] max-md:border-0 max-md:bg-white max-md:shadow-[0_1px_2px_#1816270d,0_2px_8px_#18162712] sm:mx-5 sm:p-6">
+                    <fieldset disabled={!!outcome} className="mx-3 min-h-0 flex-1 overflow-y-auto rounded-b-xl rounded-tr-xl border border-slate-200 p-4 max-md:mt-3 max-md:rounded-[20px] max-md:border-0 max-md:bg-white max-md:shadow-[0_1px_2px_#1816270d,0_2px_8px_#18162712] sm:mx-5 sm:p-6">
                         {/*
                           | Personnel profile: two label-left columns read top to bottom,
                           | photo on the right, fingerprints underneath. `grid-flow-col` with
@@ -1111,7 +1111,7 @@ export default function EmployeeFormModal({
                       | the left, the buttons on the right. Without the summary a save could
                       | remove somebody from a terminal while the operator was on another tab.
                     */}
-                    <div className="px-5 pb-4 pt-3">
+                    <div className="m-hide-on-keyboard px-5 pb-4 pt-3">
                         {outcome && (
                             <div className="mb-3">
                                 <TerminalResults outcome={outcome} retrying={retrying} onRetry={onRetry ? retry : null} onResolve={onRetry ? resolveFailure : null} />
@@ -1438,7 +1438,7 @@ function Tabs({ tab, onTab, hasError, accessCount }) {
     }
 
     return (
-        <div role="tablist" aria-label="Employee sections" className="flex gap-1 overflow-x-auto px-3 sm:px-5" onKeyDown={onKeyDown}>
+        <div role="tablist" aria-label="Employee sections" className="flex gap-1 overflow-x-auto px-3 max-md:mx-4 max-md:gap-0 max-md:rounded-[14px] max-md:bg-[#EBEAF2] max-md:p-1 sm:px-5" onKeyDown={onKeyDown}>
             {TABS.map((t) => {
                 const active = t.key === tab;
                 return (
@@ -1453,10 +1453,11 @@ function Tabs({ tab, onTab, hasError, accessCount }) {
                         onClick={() => onTab(t.key)}
                         // Folder tabs: the active one is open into the panel below (its
                         // bottom edge covers the panel's top border), as in ZKAccess.
-                        className={`relative z-10 -mb-px flex items-center gap-1.5 whitespace-nowrap rounded-t-lg border px-4 py-2 text-sm transition-colors ${
+                        // Phones (2026-12-03): a segmented control instead of folder tabs (max-md only).
+                        className={`relative z-10 -mb-px flex items-center gap-1.5 whitespace-nowrap rounded-t-lg border px-4 py-2 text-sm transition-colors max-md:mb-0 max-md:min-h-[36px] max-md:flex-1 max-md:justify-center max-md:rounded-[10px] max-md:border-0 max-md:px-2 max-md:text-[13px] ${
                             active
-                                ? 'border-slate-200 border-b-white bg-white font-semibold text-slate-900'
-                                : 'border-transparent bg-slate-50 font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                ? 'border-slate-200 border-b-white bg-white font-semibold text-slate-900 max-md:font-bold max-md:shadow-[0_1px_2px_#1816270F]'
+                                : 'border-transparent bg-slate-50 font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 max-md:bg-transparent max-md:text-[#6B6980]'
                         } ${FOCUS}`}
                     >
                         {t.label}
