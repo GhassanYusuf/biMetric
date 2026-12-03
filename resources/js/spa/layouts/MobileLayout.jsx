@@ -65,8 +65,10 @@ export default function MobileLayout({ unread, onOpenPalette }) {
     };
 
     return (
-        <div className="flex h-full flex-col bg-[#F7F7FB] font-['Inter',ui-sans-serif,system-ui,sans-serif] text-[#17152B]">
-            <main className="flex-1 overflow-y-auto px-4 pb-28 pt-[max(1rem,env(safe-area-inset-top))]">
+        // m-shell: on phones it is pinned to the visible screen (app.css + shared/viewport.js), so the keyboard
+        // shrinks it instead of covering it. The bottom bar is part of the column, not floating over it.
+        <div className="m-shell relative flex h-full flex-col bg-[#F7F7FB] font-['Inter',ui-sans-serif,system-ui,sans-serif] text-[#17152B]">
+            <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-[max(1rem,env(safe-area-inset-top))]">
                 {onDashboard && (
                     <header className="mb-4 flex items-center gap-3">
                         <Logo compact />
@@ -98,7 +100,7 @@ export default function MobileLayout({ unread, onOpenPalette }) {
                 <Outlet />
             </main>
 
-            <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-[#E8E7EF] bg-white pb-[env(safe-area-inset-bottom)]">
+            <nav aria-label="Main" className="m-tabbar z-10 grid shrink-0 grid-cols-5 border-t border-[#E8E7EF] bg-white pb-[env(safe-area-inset-bottom)]">
                 {bar.map((item) => (
                     <NavLink
                         key={item.to}
@@ -135,7 +137,7 @@ export default function MobileLayout({ unread, onOpenPalette }) {
             </nav>
 
             {moreOpen && (
-                <div role="dialog" aria-modal="true" aria-label="More" className="fixed inset-x-0 top-0 bottom-[calc(53px+env(safe-area-inset-bottom))] z-20 overflow-y-auto bg-[#F7F7FB] px-4 pb-6 pt-[max(1rem,env(safe-area-inset-top))]">
+                <div role="dialog" aria-modal="true" aria-label="More" className="m-over-tabbar absolute inset-x-0 top-0 bottom-[calc(53px+env(safe-area-inset-bottom))] z-20 overflow-y-auto overscroll-contain bg-[#F7F7FB] px-4 pb-6 pt-[max(1rem,env(safe-area-inset-top))]">
                     <div className="flex items-center gap-3 pb-1">
                         <div className="min-w-0 flex-1">
                             <p className="text-[13px] text-[#6B6980]">Account &amp; tools</p>

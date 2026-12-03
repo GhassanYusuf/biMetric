@@ -1,6 +1,7 @@
 import '../../css/app.css';
 import { createRoot } from 'react-dom/client';
 import { registerServiceWorker } from './shared/installApp';
+import { trackVisualViewport } from './shared/viewport';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './shared/auth';
 import { ConfirmProvider } from './shared/confirm';
@@ -28,6 +29,8 @@ import App from './App';
 // everything below, and re-keys on the route so navigation recovers.
 // Installable app (2026-12-03): the service worker only in a built app, never under the Vite dev server.
 if (import.meta.env.PROD) registerServiceWorker();
+// Phones: size the app to what the keyboard leaves visible (shared/viewport.js).
+trackVisualViewport();
 
 createRoot(document.getElementById('spa-root')).render(
     <ErrorBoundary>

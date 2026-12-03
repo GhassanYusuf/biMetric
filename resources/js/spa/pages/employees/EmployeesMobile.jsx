@@ -216,7 +216,7 @@ export default function EmployeesMobile({
             {/* Filters and tools: everything the old phone page showed above the list. */}
             {sheet && (
                 <div className="fixed inset-0 z-30 flex items-end bg-[#17152B]/40" onClick={() => setSheet(false)} role="presentation">
-                    <div role="dialog" aria-modal="true" aria-label="Filters and tools" onClick={(ev) => ev.stopPropagation()} className="max-h-[88vh] w-full overflow-y-auto rounded-t-[24px] bg-[#F7F7FB] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3">
+                    <div role="dialog" aria-modal="true" aria-label="Filters and tools" onClick={(ev) => ev.stopPropagation()} className="max-h-[92%] w-full overflow-y-auto rounded-t-[24px] bg-[#F7F7FB] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3">
                         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#D6D5E0]" aria-hidden="true" />
                         <div className="mb-3 flex items-center justify-between">
                             <h2 className="text-lg font-extrabold">Filters &amp; tools</h2>

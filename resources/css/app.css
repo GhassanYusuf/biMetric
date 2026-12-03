@@ -165,3 +165,51 @@
         touch-action: manipulation;
     }
 }
+
+/*
+| Phones: native scrolling and the keyboard (owner, 2026-12-03: "no scrollbar unless very necessary; the size
+| adjusts when I open the keyboard"). shared/viewport.js publishes --app-height / --vv-top (the part of the
+| screen the keyboard leaves visible) and html[data-keyboard="open"].
+|
+|   - No scrollbars drawn anywhere; a list longer than the screen still scrolls by swiping, nothing else does.
+|   - The phone shell (MobileLayout) is pinned to the visible screen, so the keyboard shrinks it; the bottom
+|     bar hides while typing so the field and the screen's own buttons stay in view.
+|   - Every full-screen layer (dialogs, sheets, the tour) follows the visible screen too, so a sheet's
+|     Save / Cancel sit above the keyboard instead of under it.
+*/
+@media (max-width: 767px) {
+    * {
+        scrollbar-width: none;
+    }
+
+    *::-webkit-scrollbar {
+        display: none;
+    }
+
+    html,
+    body {
+        overscroll-behavior: none;
+    }
+
+    .m-shell {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: var(--vv-top, 0px);
+        height: var(--app-height, 100dvh);
+    }
+
+    html[data-keyboard='open'] .m-tabbar {
+        display: none;
+    }
+
+    html[data-keyboard='open'] .m-over-tabbar {
+        bottom: 0;
+    }
+
+    .fixed.inset-0 {
+        top: var(--vv-top, 0px);
+        bottom: auto;
+        height: var(--app-height, 100dvh);
+    }
+}

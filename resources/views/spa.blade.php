@@ -2,7 +2,7 @@
 <html lang="en" class="h-full">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="theme-color" content="#7c3aed">
     {{-- Installable app (mobile-app branch, 2026-12-03): manifest, icons, iPhone home-screen mode. --}}
     <link rel="manifest" href="/manifest.webmanifest">

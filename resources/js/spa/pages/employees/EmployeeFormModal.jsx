@@ -670,7 +670,7 @@ export default function EmployeeFormModal({
               | makes the dialog jump; the panel scrolls, the footer stays put.
             */}
             <Card
-                className="flex h-[92vh] w-full max-w-[64rem] flex-col rounded-b-none max-md:h-[100dvh] max-md:rounded-none max-md:bg-[#F7F7FB] max-md:font-['Inter',ui-sans-serif,system-ui,sans-serif] sm:h-[min(92vh,700px)] sm:rounded-2xl"
+                className="flex h-[92vh] w-full max-w-[64rem] flex-col rounded-b-none max-md:h-full max-md:rounded-none max-md:bg-[#F7F7FB] max-md:font-['Inter',ui-sans-serif,system-ui,sans-serif] sm:h-[min(92vh,700px)] sm:rounded-2xl"
                 onClick={(e) => e.stopPropagation()}
             >
                 <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" noValidate>
