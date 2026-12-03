@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { FOCUS } from '../../shared/theme';
-import { ActionMenu, Avatar, Badge, Button, Card, DateField, EmptyState, PageHeader, Pager, SelectField, Skeleton, TextField } from '../../shared/ui';
+import { ActionMenu, DateField, Pager, SelectField, Skeleton } from '../../shared/ui';
+import { useEscapeKey } from '../../shared/useEscapeKey';
+import { M_CARD, M_FOCUS, MAvatar, MBadge, MCard, MEmpty, MIconTile, MOverline, MPageHeader, MPrimary, MRoundButton, MSearch, MSecondary, MSoft } from '../../shared/mobile';
 import UnmatchedName from './UnmatchedName';
 import DepartmentTree from '../employees/DepartmentTree';
 import { formatPunch, groupByDay, verifyLabel } from './parts';
@@ -9,125 +10,153 @@ import { formatPunch, groupByDay, verifyLabel } from './parts';
 // cleared filter bar is.
 const NO_FILTERS = { employee_id: '', device_id: '', org: '', search: '', from: '', to: '' };
 
-// Mobile attendance: collapsed filters behind a toggle (they'd otherwise eat the
-// whole first screen), then punches grouped under sticky day headers.
+/*
+| Phone attendance, owner's mobile redesign (2026-12-03, draft/mobile-design/s06): calendar and export in the
+| header, a strip of the last 7 days (it sets the existing From/To filter to that day; tap again for all
+| days), a summary of what the filters hold, and the punch log under day headers. Search, the company tree,
+| the device and the date range are in the filter sheet (calendar button), with Personnel IDs.
+| Not drawn (nothing loads them): a present-rate ring, In/Out/Late badges, punch-type chips.
+*/
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export default function AttendanceMobile({
     rows, devices, companies, departments, unassignedCount, departmentsLoaded,
     filters, onFilter, search, onSearch, loading, pagination, onPage, onSelect, exportItems, onPersonnelIds,
 }) {
     const [filtersOpen, setFiltersOpen] = useState(false);
+    useEscapeKey(() => setFiltersOpen(false), filtersOpen);
     const hasFilters = !!(filters.employee_id || filters.device_id || filters.org || filters.search || filters.from || filters.to);
-    // The employee counts too: with the panel shut, the badge is the only thing
-    // saying the list has been narrowed by something.
     const activeCount = [filters.employee_id, filters.device_id, filters.org, filters.from, filters.to].filter(Boolean).length;
 
     function set(key, value) {
         onFilter({ ...filters, [key]: value });
     }
 
+    const days = Array.from({ length: 7 }, (_, k) => { const d = new Date(); d.setDate(d.getDate() - (6 - k)); return d; });
+    const oneDay = filters.from && filters.from === filters.to ? filters.from : null;
+    const pickDay = (d) => (oneDay === iso(d) ? onFilter({ ...filters, from: '', to: '' }) : onFilter({ ...filters, from: iso(d), to: iso(d) }));
+    const scopeLabel = oneDay
+        ? new Date(`${oneDay}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+        : filters.from || filters.to ? `${filters.from || '…'} to ${filters.to || '…'}` : 'All days';
+    const monthLabel = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
     return (
         <div className="space-y-4">
-            <PageHeader title="Attendance" compact>
-                {/* Same exports as desktop, same filters, same server-side scope. */}
-                <ActionMenu label="Export" className="min-h-[38px] px-3 text-sm" items={exportItems} />
-                {/* Rule 5: on both layouts. Hidden without employees.update. */}
-                {onPersonnelIds && <Button variant="secondary" className="min-h-[38px] px-3 text-sm" onClick={onPersonnelIds}>Personnel IDs</Button>}
-                <Button
-                    variant="secondary"
-                    className="min-h-[38px] px-3 text-sm"
-                    onClick={() => setFiltersOpen((v) => !v)}
-                    aria-expanded={filtersOpen}
-                >
-                    Filters
-                    {activeCount > 0 && <Badge tone="violet">{activeCount}</Badge>}
-                </Button>
-            </PageHeader>
-
-            {/* Search and the tree stay out from behind the Filters toggle: they are
-                how most people get to one person's punches (rule 5: desktop has both). */}
-            <TextField
-                aria-label="Search punches"
-                placeholder="Search by name, code or PIN…"
-                value={search}
-                onChange={(e) => onSearch(e.target.value)}
-            />
-            <DepartmentTree
-                variant="collapsible"
-                companies={companies}
-                departments={departments}
-                unassignedCount={unassignedCount}
-                loaded={departmentsLoaded}
-                countKind="current"
-                allLabel="Everyone"
-                value={filters.org ?? ''}
-                onChange={(key) => set('org', key)}
+            <MPageHeader
+                context={monthLabel}
+                title="Attendance"
+                actions={(
+                    <>
+                        <MRoundButton icon="calendar" label={activeCount ? `Filters, ${activeCount} on` : 'Filters and dates'} dot={activeCount > 0} onClick={() => setFiltersOpen(true)} />
+                        <ActionMenu label="Export" className="!min-h-[44px] !rounded-full !border-0 bg-white px-4 text-sm shadow-[0_1px_2px_#1816270d,0_2px_8px_#18162712]" items={exportItems} />
+                    </>
+                )}
             />
 
-            {filtersOpen && (
-                <Card className="space-y-3 p-4">
-                    <SelectField label="Device" value={filters.device_id} onChange={(e) => set('device_id', e.target.value)}>
-                        <option value="">All devices</option>
-                        {devices.map((d) => (
-                            <option key={d.id} value={d.id}>{d.name}</option>
-                        ))}
-                    </SelectField>
-                    <div className="grid grid-cols-2 gap-3">
-                        <DateField label="From" value={filters.from} onChange={(e) => set('from', e.target.value)} />
-                        <DateField label="To" value={filters.to} onChange={(e) => set('to', e.target.value)} />
-                    </div>
-                    {hasFilters && (
-                        <Button variant="secondary" className="w-full" onClick={() => onFilter(NO_FILTERS)}>
-                            Clear filters
-                        </Button>
-                    )}
-                </Card>
-            )}
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Pick a day">
+                {days.map((d) => {
+                    const on = oneDay === iso(d);
+                    return (
+                        <button
+                            key={iso(d)}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => pickDay(d)}
+                            className={`flex min-h-[60px] min-w-[46px] flex-1 flex-col items-center justify-center rounded-[14px] ${on ? 'bg-[#673DE6] text-white shadow-[0_8px_20px_#673DE64D]' : 'bg-transparent text-[#17152B]'} ${M_FOCUS}`}
+                        >
+                            <span className={`text-[11px] ${on ? 'text-white/85' : 'text-[#6B6980]'}`}>{d.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                            <span className="text-base font-bold tabular-nums">{d.getDate()}</span>
+                        </button>
+                    );
+                })}
+            </div>
+
+            <MCard className="flex items-center gap-4 p-4">
+                <MIconTile icon="clock" />
+                <div className="min-w-0 flex-1">
+                    <p className="text-xs text-[#6B6980]">{scopeLabel}{hasFilters && !oneDay ? ' · filtered' : ''}</p>
+                    <p className="text-[22px] font-extrabold tabular-nums">{(pagination?.total ?? rows.length).toLocaleString()} <span className="text-sm font-semibold text-[#6B6980]">punches</span></p>
+                </div>
+                {hasFilters && <MSoft className="!min-h-[40px] text-sm" onClick={() => onFilter(NO_FILTERS)}>Clear</MSoft>}
+            </MCard>
+
+            <div className="flex items-center justify-between px-1">
+                <h2 className="text-base font-bold">Punch log</h2>
+            </div>
 
             {loading && rows.length === 0 && (
-                <div className="space-y-2" aria-busy="true" aria-label="Loading punches">
-                    {Array.from({ length: 6 }, (_, i) => (
-                        <Card key={i} className="flex items-center gap-3 p-3.5">
-                            <Skeleton className="h-8 w-8 shrink-0 !rounded-full" />
-                            <div className="min-w-0 flex-1">
-                                <Skeleton className="h-3.5 w-32" />
-                                <Skeleton className="mt-2 h-2.5 w-40" />
-                            </div>
+                <div className={`${M_CARD} divide-y divide-[#F0EFF5]`} aria-busy="true" aria-label="Loading punches">
+                    {Array.from({ length: 6 }, (_, k) => (
+                        <div key={k} className="flex items-center gap-3 px-4 py-3">
+                            <Skeleton className="h-11 w-11 shrink-0 !rounded-full" />
+                            <div className="min-w-0 flex-1"><Skeleton className="h-3.5 w-32" /><Skeleton className="mt-2 h-2.5 w-40" /></div>
                             <Skeleton className="h-3.5 w-10" />
-                        </Card>
-                    ))}
-                </div>
-            )}
-
-            {!loading && rows.length === 0 ? (
-                <Card>
-                    <EmptyState
-                        title="No punches found"
-                        hint={hasFilters ? 'No punches match these filters. Try widening the date range.' : 'Sync a device to pull attendance in.'}
-                        action={hasFilters && (
-                            <Button variant="secondary" onClick={() => onFilter(NO_FILTERS)}>
-                                Clear filters
-                            </Button>
-                        )}
-                    />
-                </Card>
-            ) : (
-                <div className="space-y-4">
-                    {groupByDay(rows).map((group) => (
-                        <div key={group.day}>
-                            <div className="sticky top-0 z-[1] -mx-4 bg-[#f6f7fb]/95 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 backdrop-blur">
-                                {group.day}
-                            </div>
-                            <div className="mt-1 space-y-2">
-                                {group.rows.map((log) => (
-                                    <PunchCard key={log.id} log={log} onSelect={onSelect} />
-                                ))}
-                            </div>
                         </div>
                     ))}
                 </div>
             )}
 
+            {!loading && rows.length === 0 ? (
+                <div className={M_CARD}>
+                    <MEmpty
+                        title="No punches found"
+                        hint={hasFilters ? 'No punches match these filters. Try another day or widen the range.' : 'Sync a device to pull attendance in.'}
+                        action={hasFilters && <MSecondary onClick={() => onFilter(NO_FILTERS)}>Clear filters</MSecondary>}
+                    />
+                </div>
+            ) : rows.length > 0 && (
+                <div className="space-y-3">
+                    {groupByDay(rows).map((group) => (
+                        <section key={group.day} aria-label={group.day}>
+                            <MOverline className="mb-2">{group.day}</MOverline>
+                            <div className={`${M_CARD} divide-y divide-[#F0EFF5] overflow-hidden`}>
+                                {group.rows.map((log) => <PunchCard key={log.id} log={log} onSelect={onSelect} />)}
+                            </div>
+                        </section>
+                    ))}
+                </div>
+            )}
+
             <Pager pagination={pagination} onPage={onPage} loading={loading} noun="punches" />
+
+            {filtersOpen && (
+                <div className="fixed inset-0 z-30 flex items-end bg-[#17152B]/40" onClick={() => setFiltersOpen(false)} role="presentation">
+                    <div role="dialog" aria-modal="true" aria-label="Filters" onClick={(ev) => ev.stopPropagation()} className="max-h-[88vh] w-full overflow-y-auto rounded-t-[24px] bg-[#F7F7FB] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3">
+                        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#D6D5E0]" aria-hidden="true" />
+                        <div className="mb-3 flex items-center justify-between">
+                            <h2 className="text-lg font-extrabold">Filters</h2>
+                            <MRoundButton icon="close" label="Close" onClick={() => setFiltersOpen(false)} />
+                        </div>
+                        <div className="space-y-4">
+                            <MSearch value={search} onChange={onSearch} placeholder="Name, code or PIN" label="Search punches" />
+                            <DepartmentTree
+                                variant="collapsible"
+                                companies={companies}
+                                departments={departments}
+                                unassignedCount={unassignedCount}
+                                loaded={departmentsLoaded}
+                                countKind="current"
+                                allLabel="Everyone"
+                                value={filters.org ?? ''}
+                                onChange={(key) => set('org', key)}
+                            />
+                            <div className={`${M_CARD} space-y-3 p-4`}>
+                                <SelectField label="Device" value={filters.device_id} onChange={(e) => set('device_id', e.target.value)}>
+                                    <option value="">All devices</option>
+                                    {devices.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                </SelectField>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <DateField label="From" value={filters.from} onChange={(e) => set('from', e.target.value)} />
+                                    <DateField label="To" value={filters.to} onChange={(e) => set('to', e.target.value)} />
+                                </div>
+                            </div>
+                            {onPersonnelIds && <MSoft className="w-full" onClick={() => { setFiltersOpen(false); onPersonnelIds(); }}>Personnel IDs</MSoft>}
+                            {hasFilters && <MSecondary className="w-full" onClick={() => onFilter(NO_FILTERS)}>Clear filters</MSecondary>}
+                            <MPrimary className="w-full" onClick={() => setFiltersOpen(false)}>Show punches</MPrimary>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
@@ -142,9 +171,10 @@ export default function AttendanceMobile({
 function PunchCard({ log, onSelect }) {
     // Rule 5: as the desktop — a visitor this user cannot open is shown, not opened.
     const openable = !!log.employee_id && log.employee_visible !== false;
+    const unmatched = !log.employee_id;
 
     return (
-        <Card
+        <div
             role={openable ? 'button' : undefined}
             tabIndex={openable ? 0 : undefined}
             aria-label={openable ? `View ${log.employee_name || 'employee'} details` : undefined}
@@ -155,30 +185,25 @@ function PunchCard({ log, onSelect }) {
                     onSelect(log);
                 }
             } : undefined}
-            className={`flex items-center gap-3 p-3.5 ${openable ? `cursor-pointer active:bg-slate-50 ${FOCUS}` : ''}`}
+            className={`flex min-h-[64px] items-center gap-3 px-4 py-2.5 ${openable ? `cursor-pointer active:bg-[#F7F7FB] ${M_FOCUS}` : ''}`}
         >
-            {/* Rule 5: the same photo as the desktop name cell. */}
-            <Avatar src={log.employee_photo_url} name={log.employee_name || log.terminal_user_name} />
+            <MAvatar id={log.employee_id ?? log.id} name={log.employee_name || log.terminal_user_name} src={log.employee_photo_url} unknown={unmatched && !log.terminal_user_name} />
             <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-slate-900">
+                <div className={`truncate text-[15px] font-semibold ${unmatched ? 'text-[#955E05]' : 'text-[#17152B]'}`}>
                     {log.employee_name || <UnmatchedName log={log} />}
                 </div>
-                {/* Rule 5: the desktop's "From …" badge (2026-12-01). */}
-                {log.guest_company_name && (
-                    <Badge tone="blue" className="mt-0.5">From {log.guest_company_name}</Badge>
-                )}
-                <div className="truncate text-xs text-slate-500">
+                {log.guest_company_name && <MBadge tone="info" className="mt-0.5">From {log.guest_company_name}</MBadge>}
+                <div className="truncate text-xs text-[#6B6980]">
                     {log.device_name || '—'} · {verifyLabel(log.verify_method)}
-                    {log.employee_code && <span className="font-mono"> · {log.employee_code}</span>}
-                    {/* Rule 5: the desktop "Device user ID" column. */}
+                    {log.employee_code && <> · #{log.employee_code}</>}
                     {log.device_user_id && String(log.device_user_id) !== String(log.employee_code) && (
-                        <span className={`font-mono ${log.employee_code ? 'text-amber-700' : ''}`}> · device ID {log.device_user_id}</span>
+                        <span className={log.employee_code ? 'text-[#955E05]' : ''}> · device ID {log.device_user_id}</span>
                     )}
                 </div>
             </div>
-            <div className="shrink-0 text-right text-sm font-semibold tabular-nums text-slate-700">
+            <div className="shrink-0 text-right text-[15px] font-bold tabular-nums text-[#17152B]">
                 {formatPunch(log.punched_at).time}
             </div>
-        </Card>
+        </div>
     );
 }

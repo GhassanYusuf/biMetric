@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import DoorSection from './DoorSection';
 import { Badge, Button, Card, EmptyState, PageHeader, SectionCard } from '../../shared/ui';
-import { FOCUS } from '../../shared/theme';
+import { M_CARD, MBadge, MCard, MCardTitle, MEmpty, MIconTile, MKeyValue, MOverline, MPageHeader, MPrimary, MSecondary, MSegmented } from '../../shared/mobile';
 import { PROTOCOL_LABELS, SyncBadge, describeRunMode, relativeTime } from './parts';
 import {
     CAPABILITY_LEVELS, CapabilityBadge, CommandStatusBadge, CountChips, DeviceError, Fact,
@@ -10,6 +10,10 @@ import {
 import { SyncInFlightCard } from './DeviceDetailDesktop';
 
 /*
+| Phone device detail, owner's mobile redesign (2026-12-03, draft/mobile-design/s08): back button, status card
+| with the error and Retry sync, an Information list, then the operations and the tabs as before (sync runs,
+| queue = the activity log, identity, capabilities). Remove device stays on the Devices list, as before.
+|
 | Mobile device detail: tabs instead of columns.
 |
 | The desktop page shows history and state side by side. On a phone that becomes one
@@ -35,42 +39,64 @@ export default function DeviceDetailMobile({
     const caps = device.capabilities ?? {};
     const busy = !!dispatching;
 
+    const failed = device.last_sync_status === 'error';
+    const offline = device.health_status === 'offline';
+    const statusTone = !device.is_active ? 'neutral' : failed || offline ? 'danger' : device.health_status === 'online' ? 'success' : 'neutral';
+    const statusLabel = !device.is_active ? 'Disabled' : failed ? 'Error' : offline ? 'Offline' : device.health_status === 'online' ? 'Online' : 'Unknown';
+
     return (
-        <div className="space-y-4">
-            <div>
-                <button onClick={onBack} className="mb-2 text-xs font-semibold text-slate-500 hover:text-violet-700">
-                    ← Devices
-                </button>
-                <PageHeader
-                    compact
-                    title={device.name}
-                    subtitle={`${device.ip_address}:${device.port} · ${PROTOCOL_LABELS[device.protocol] || device.protocol}`}
-                />
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <HealthBadge status={device.health_status} online={device.is_online} />
-                    <SyncBadge status={device.last_sync_status} />
-                    {!device.is_active && <Badge tone="amber">Disabled</Badge>}
+        <div className="space-y-5">
+            <MPageHeader back="/devices" context="Devices" title={device.name} size="detail" />
+
+            {/* Status: what the terminal last said, and the one action that usually fixes it. */}
+            <MCard className="space-y-3 p-4">
+                <div className="flex items-center gap-3">
+                    <MIconTile icon="device" tone={statusTone === 'danger' ? 'danger' : statusTone === 'success' ? 'success' : 'primary'} />
+                    <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <MBadge tone={statusTone}>{statusLabel}</MBadge>
+                            {!failed && <SyncBadge status={device.last_sync_status} />}
+                        </div>
+                        <p className="mt-1 text-xs text-[#6B6980]">Last seen {relativeTime(device.last_seen_at)} · synced {relativeTime(device.last_synced_at)}</p>
+                    </div>
                 </div>
-            </div>
+                {device.last_sync_error && (
+                    <div className="rounded-[12px] bg-[#FFF3F1] px-3 py-2 text-[13px] text-[#C91B1D]">
+                        <p className="font-semibold">{device.last_sync_error}</p>
+                        <p className="mt-0.5">Check the terminal's network cable or Wi-Fi and its power, then retry the sync.</p>
+                    </div>
+                )}
+                {canSync && (
+                    <MPrimary
+                        className="w-full"
+                        loading={dispatching === 'sync_attendance' || !!watching.sync_attendance}
+                        disabled={busy}
+                        onClick={() => onDispatch('sync_attendance')}
+                    >
+                        {failed ? 'Retry sync' : 'Sync punches'}
+                    </MPrimary>
+                )}
+            </MCard>
 
             {/* Same banner and the same words as the desktop screen — rule 5. */}
             {syncRunning && <SyncInFlightCard progress={syncProgress} stalled={syncStalled} />}
 
-            <div className="grid grid-cols-2 gap-3">
-                <Card className="p-4">
-                    <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Punches</div>
-                    <div className="mt-1 text-xl font-bold tabular-nums text-slate-900">
-                        {(device.attendance_imported_total ?? 0).toLocaleString()}
-                    </div>
-                </Card>
-                <Card className="p-4">
-                    <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Last seen</div>
-                    <div className="mt-1 text-xl font-bold text-slate-900">{relativeTime(device.last_seen_at)}</div>
-                </Card>
-            </div>
+            <section className="space-y-2">
+                <MOverline>Information</MOverline>
+                <div className={`${M_CARD} divide-y divide-[#F0EFF5]`}>
+                    <MKeyValue label="IP address" value={`${device.ip_address}:${device.port}`} />
+                    <MKeyValue label="Protocol" value={PROTOCOL_LABELS[device.protocol] || device.protocol} />
+                    <MKeyValue label="Punches in the system" value={(device.attendance_imported_total ?? 0).toLocaleString()} />
+                    <MKeyValue label="Model" value={device.model} />
+                    <MKeyValue label="Serial number" value={device.serial_number} />
+                    <MKeyValue label="Firmware" value={device.firmware_version} />
+                </div>
+            </section>
 
             {canSync && (
-                <SectionCard title="Operations" subtitle="Queued — safe to close this screen." bodyClass="p-4">
+                <MCard className="p-4">
+                    <MCardTitle>Operations</MCardTitle>
+                    <p className="mb-3 text-xs text-[#6B6980]">Queued — safe to close this screen.</p>
                     <div className="grid grid-cols-2 gap-2">
                         <Button variant="soft" loading={dispatching === 'sync_attendance' || !!watching.sync_attendance} result={resultOf('sync_attendance')} disabled={busy} onClick={() => onDispatch('sync_attendance')}>
                             Sync punches
@@ -105,33 +131,19 @@ export default function DeviceDetailMobile({
                             </Button>
                         )}
                     </div>
-                </SectionCard>
+                </MCard>
             )}
 
             {/* Tabs. Scrollable row so the labels never wrap or shrink below 44px. */}
-            <div role="tablist" aria-label="Device sections" className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
-                {TABS.map((t) => (
-                    <button
-                        key={t.key}
-                        role="tab"
-                        aria-selected={tab === t.key}
-                        onClick={() => setTab(t.key)}
-                        className={`min-h-[38px] flex-1 whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition-colors ${FOCUS} ${
-                            tab === t.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-                        }`}
-                    >
-                        {t.label}
-                    </button>
-                ))}
-            </div>
+            <MSegmented label="Device sections" value={tab} onChange={setTab} options={TABS.map((t) => ({ value: t.key, label: t.label }))} />
 
             {tab === 'runs' && (
                 runs.length === 0 ? (
-                    <Card><EmptyState title="No sync runs yet" hint="Sync punches and the run appears here." /></Card>
+                    <div className={M_CARD}><MEmpty title="No sync runs yet" hint="Sync punches and the run appears here." /></div>
                 ) : (
                     <div className="space-y-3">
                         {runs.map((run) => (
-                            <Card key={run.id} className="p-4">
+                            <MCard key={run.id} className="p-4">
                                 <div className="flex items-center justify-between gap-2">
                                     <RunStatusBadge status={run.status} />
                                     <span className="text-xs text-slate-500">{shortTime(run.started_at)}</span>
@@ -143,7 +155,7 @@ export default function DeviceDetailMobile({
                                     {describeRunMode(run)} · {formatDuration(run.duration_ms)}
                                 </div>
                                 <DeviceError error={run.error} className="mt-1.5 text-xs text-rose-600" />
-                            </Card>
+                            </MCard>
                         ))}
                     </div>
                 )
@@ -151,11 +163,11 @@ export default function DeviceDetailMobile({
 
             {tab === 'queue' && (
                 commands.length === 0 ? (
-                    <Card><EmptyState title="Nothing queued" hint="Commands you fire show up here." /></Card>
+                    <div className={M_CARD}><MEmpty title="Nothing queued" hint="Commands you fire show up here." /></div>
                 ) : (
                     <div className="space-y-3">
                         {commands.map((c) => (
-                            <Card key={c.id} className="p-4">
+                            <MCard key={c.id} className="p-4">
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="min-w-0">
                                         <div className="font-medium text-slate-900">{commandLabel(c.command)}</div>
@@ -177,7 +189,7 @@ export default function DeviceDetailMobile({
                                         )}
                                     </div>
                                 )}
-                            </Card>
+                            </MCard>
                         ))}
                     </div>
                 )
@@ -244,9 +256,7 @@ export default function DeviceDetailMobile({
                 </SectionCard>
             )}
 
-            <div className="pt-1">
-                <Button variant="secondary" className="w-full" onClick={onRefresh}>Refresh</Button>
-            </div>
+            <MSecondary className="w-full" onClick={onRefresh}>Refresh</MSecondary>
         </div>
     );
 }
