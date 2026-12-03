@@ -132,3 +132,36 @@
         transform: translateX(300%);
     }
 }
+
+/*
+| Phones only (below the 768 px desktop breakpoint), 2026-12-03, from the owner's iPhone screenshots.
+|
+| iOS Safari zooms the page in when a text box with text under 16 px gets focus, and stays zoomed: after
+| signing in (15 px fields) every screen showed cut-off margins and oversized text. Every text box on a phone
+| is therefore at least 16 px. Plus the usual native-app touches: no grey tap flash, no double-tap-zoom
+| delay on controls, and no font inflation when the phone is turned.
+*/
+@media (max-width: 767px) {
+    html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
+
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    body {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    a,
+    button,
+    [role='button'],
+    label,
+    select {
+        touch-action: manipulation;
+    }
+}
