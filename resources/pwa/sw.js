@@ -7,8 +7,8 @@
 |   - built assets (/build/assets/*, hashed and immutable) and the icons are cached, so the app opens fast.
 | A new deploy has new asset names, and useDeployedVersion reloads onto it as before.
 */
-const VERSION = 'bimetric-v1';
-const SHELL = ['/offline.html', '/icons/icon-192.png', '/icons/icon-512.png'];
+const VERSION = 'bimetric-v2';
+const SHELL = ['/offline.html', '/app-icons/icon-192.png', '/app-icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -33,7 +33,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    if (url.pathname.startsWith('/build/assets/') || url.pathname.startsWith('/icons/')) {
+    if (url.pathname.startsWith('/build/assets/') || url.pathname.startsWith('/app-icons/')) {
         event.respondWith(
             caches.open(VERSION).then((cache) => cache.match(req).then((hit) => hit || fetch(req).then((res) => {
                 if (res.ok) cache.put(req, res.clone());

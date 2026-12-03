@@ -351,7 +351,7 @@ function AccountMenu({ name, handle, initials, role, onLogout }) {
                             onClick={() => app.install()}
                             className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-violet-700 transition-colors duration-150 hover:bg-violet-50 ${FOCUS}`}
                         >
-                            <img src="/icons/icon-192.png" alt="" className="h-[18px] w-[18px] rounded" />
+                            <img src="/app-icons/icon-192.png" alt="" className="h-[18px] w-[18px] rounded" />
                             Install the app
                         </button>
                     )}

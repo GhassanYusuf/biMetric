@@ -179,7 +179,7 @@ export default function MobileLayout({ unread, onOpenPalette }) {
                             {app.canInstall && (
                                 <MRow
                                     compact
-                                    leading={<img src="/icons/icon-192.png" alt="" className="h-10 w-10 rounded-xl" />}
+                                    leading={<img src="/app-icons/icon-192.png" alt="" className="h-10 w-10 rounded-xl" />}
                                     title="Install the app"
                                     meta={app.ios ? 'Add biMetric to your home screen' : 'Open biMetric from its own icon'}
                                     onClick={async () => { const r = await app.install(); if (r === 'manual') setIosHelp((v) => !v); }}
