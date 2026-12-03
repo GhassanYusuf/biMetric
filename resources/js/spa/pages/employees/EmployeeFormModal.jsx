@@ -1048,8 +1048,10 @@ export default function EmployeeFormModal({
                                     }}
                                 />
                                 <p className="mt-2 text-xs text-slate-500">
-                                    Moving a terminal to the right puts them on it when you save, then reads their fingerprints and card back.
-                                    Moving one to the left removes them from it, after a confirmation.
+                                    <span className="hidden md:inline">Moving a terminal to the right puts them on it when you save, then reads their fingerprints and card back.
+                                    Moving one to the left removes them from it, after a confirmation.</span>
+                                    <span className="md:hidden">Switching a terminal on puts them on it when you save, then reads their fingerprints and card back.
+                                    Switching one off removes them from it, after a confirmation.</span>
                                     {resigned && ' They have resigned, so they are kept off every terminal — clear the resignation date to change that.'}
                                 </p>
                             </div>
