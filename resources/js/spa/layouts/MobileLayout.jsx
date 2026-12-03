@@ -6,6 +6,7 @@ import { useLastSync, shortAgo, failingTarget } from '../shared/useLastSync';
 import { TopBarSlot } from '../shared/topbar';
 import { ELEVATION, FOCUS } from '../shared/theme';
 import { Icon, Logo, MOBILE_BAR_ITEMS, MOBILE_MORE_ITEMS } from './nav';
+import { useInstallApp } from '../shared/installApp';
 
 // Mobile chrome: compact top bar + fixed bottom tab bar with large tap targets
 // and the violet active state. Mobile-first priority experience.
@@ -16,6 +17,9 @@ export default function MobileLayout({ unread, onOpenPalette }) {
     const { user, logout, can } = useAuth();
     const { pathname } = useLocation();
     const [moreOpen, setMoreOpen] = useState(false);
+    // Installable app (2026-12-03): "Install the app" in the More sheet; on an iPhone, how to add it.
+    const app = useInstallApp();
+    const [iosHelp, setIosHelp] = useState(false);
     const sync = useLastSync();
     const navigate = useNavigate();
 
@@ -32,7 +36,8 @@ export default function MobileLayout({ unread, onOpenPalette }) {
         <div className="flex h-full flex-col bg-[#f6f7fb]">
             {/* Same information as the desktop bar, stacked and condensed: identity
                 and sync freshness on one line, page controls beneath. */}
-            <header className="px-4 pb-1 pt-3.5">
+            {/* Below the notch when opened from the home screen (viewport-fit=cover). */}
+            <header className="px-4 pb-1 pt-[max(0.875rem,env(safe-area-inset-top))]">
                 <div className="flex items-center gap-2">
                     <Logo compact />
                     <div className="min-w-0 flex-1 leading-tight">
@@ -95,7 +100,7 @@ export default function MobileLayout({ unread, onOpenPalette }) {
                         data-tour={`nav:${item.to}`}
                         className={({ isActive }) =>
                             `relative flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${
-                                isActive ? 'text-violet-600' : 'text-slate-400'
+                                isActive ? 'text-violet-600' : 'text-slate-500'
                             }`
                         }
                     >
@@ -115,12 +120,13 @@ export default function MobileLayout({ unread, onOpenPalette }) {
                     </NavLink>
                 ))}
 
-                {moreItems.length > 0 && (
+                {/* Always there: it also holds Install the app and Sign out. */}
+                {(
                     <button
                         onClick={() => setMoreOpen(true)}
                         aria-expanded={moreOpen}
                         className={`relative flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${
-                            moreActive ? 'text-violet-600' : 'text-slate-400'
+                            moreActive ? 'text-violet-600' : 'text-slate-500'
                         }`}
                     >
                         <span className={`flex h-8 w-12 items-center justify-center rounded-full ${moreActive ? 'bg-violet-50' : ''}`}>
@@ -169,6 +175,29 @@ export default function MobileLayout({ unread, onOpenPalette }) {
                                     {user?.email}{user?.tenant?.name ? ` · ${user.tenant.name}` : ''}
                                 </div>
                             </div>
+                            {app.canInstall && (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={async () => {
+                                            const r = await app.install();
+                                            if (r === 'manual') setIosHelp((v) => !v);
+                                            else setMoreOpen(false);
+                                        }}
+                                        aria-expanded={app.ios ? iosHelp : undefined}
+                                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left text-sm font-medium text-violet-700 hover:bg-violet-50 ${FOCUS}`}
+                                    >
+                                        <img src="/icons/icon-192.png" alt="" className="h-[18px] w-[18px] rounded" />
+                                        Install the app
+                                    </button>
+                                    {iosHelp && (
+                                        <p className="mx-3 mb-2 rounded-xl bg-violet-50 px-3 py-2.5 text-sm text-violet-900">
+                                            In Safari, tap <strong>Share</strong> (the square with the arrow), then <strong>Add to Home Screen</strong>.
+                                            biMetric then opens full screen from its own icon.
+                                        </p>
+                                    )}
+                                </>
+                            )}
                             <button
                                 onClick={logout}
                                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-700 ${FOCUS}`}

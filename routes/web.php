@@ -41,6 +41,16 @@ Route::middleware('auth')->group(function () {
 });
 
 /*
+| The installable app's service worker (mobile-app branch, 2026-12-03). Served from here, not as a file in
+| public/, so it carries no-cache: Cloudflare caches .js files at the edge, and Apache here has no
+| mod_headers to say otherwise. A stale worker would keep an old app shell on people's phones.
+*/
+Route::get('/sw.js', fn () => response(file_get_contents(resource_path('pwa/sw.js')), 200, [
+    'Content-Type' => 'application/javascript; charset=utf-8',
+    'Cache-Control' => 'no-cache, no-store, must-revalidate',
+]))->name('pwa.sw');
+
+/*
 | The SPA shell. A catch-all under /app lets client-side routing own every
 | sub-path (/app/employees, /app/dashboard, …). Auth is handled client-side via
 | the Sanctum token, so there is no server auth middleware here.

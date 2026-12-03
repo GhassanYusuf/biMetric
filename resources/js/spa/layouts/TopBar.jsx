@@ -10,6 +10,7 @@ import { ELEVATION, FOCUS } from '../shared/theme';
 import { ProgressBar, Spinner } from '../shared/ui';
 import { useSyncProgress, describeProgress } from '../shared/useSyncProgress';
 import { Icon } from './nav';
+import { useInstallApp } from '../shared/installApp';
 
 /*
 | The shell's top bar. Each control is its own white pill card floating on the
@@ -289,6 +290,8 @@ function SyncNowButton({ onDone }) {
 }
 
 function AccountMenu({ name, handle, initials, role, onLogout }) {
+    // Installable app (2026-12-03): Chrome and Edge on a computer can install it too.
+    const app = useInstallApp();
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
 
@@ -342,6 +345,16 @@ function AccountMenu({ name, handle, initials, role, onLogout }) {
                         )}
                     </div>
                     <div className="my-1 h-px bg-slate-100" />
+                    {app.canInstall && !app.ios && (
+                        <button
+                            role="menuitem"
+                            onClick={() => app.install()}
+                            className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-violet-700 transition-colors duration-150 hover:bg-violet-50 ${FOCUS}`}
+                        >
+                            <img src="/icons/icon-192.png" alt="" className="h-[18px] w-[18px] rounded" />
+                            Install the app
+                        </button>
+                    )}
                     <button
                         role="menuitem"
                         onClick={onLogout}
