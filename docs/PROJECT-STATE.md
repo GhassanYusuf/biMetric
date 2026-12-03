@@ -80,25 +80,34 @@ Biometric terminals  →  OUR PRODUCT (the bridge)  →  customer's HR platform
 
 ## Where we stopped
 
-### In flight on 2026-12-03 (resume here)
+### Done on 2026-12-03 (resume here)
 
-- **Branch `mobile-app`** (worktree `/var/www/zkt-mobile`, commit `4def1cc`). It holds the installable web
-  app: manifest, icons, offline page, and `/sw.js` served by a route with no-cache. **Not merged.** Install
-  only works over https, so it has to be tested on the live site after a merge. Owner's choice
-  (2026-12-03): an installable web app for current staff, not a store app.
-- **Owner's mobile redesign** (`draft/bimetric-mobile-app.zip`, extracted to `draft/mobile-design/`, not in
-  git: 12 screens plus PROMPT.md). Phase 1 (read-only inventory) has been reported to the owner, who has
-  four answers to give **(owner)**:
-  1. Build on `mobile-app` or on a new `feat/mobile-redesign`.
-  2. Whether Playwright may be downloaded for local screenshots.
-  3. Companies on phones: the design's list, or the map cards.
-  4. Whether to skip what the system lacks: each person's present-today status, Remember me / Forgot
-     password, Late badges, comparisons, check-in method chips, per-person shift, and the theme switch.
-  The brief forbids backend changes and requires desktop to stay identical.
-- **Worktrees here:** `zkt-responsive` (merged, can be deleted), `zkt-companies`, `zkt-mobile`. A worktree's
-  `vendor` must be a real copy (`cp -al`), not a symlink, or `php artisan` runs production's code.
-- The `/tmp` data scripts from earlier sessions (`demo-company.php` and others) are gone. To remove the Demo
-  company, a new script is needed.
+- **Installable app and the owner's phone redesign are merged and live** (`main` at `6063f98`, pushed).
+  - Built on branch `mobile-app` (worktree `/var/www/zkt-mobile`) from the owner's design in
+    `draft/mobile-design/`: 12 screens and a PROMPT.md brief, not in git.
+  - Phone files only, using the shared phone pieces in `resources/js/spa/shared/mobile.jsx`. The desktop
+    screenshots at 1440 px were checked identical.
+  - App icons live under **`/app-icons/`**, because Apache's default `alias.conf` takes `/icons/`.
+  - `/sw.js` is served by a route with no-cache, because Cloudflare caches `.js`.
+- **Phone pages still on the old look under the new header:** Settings, Users, Holidays, Cron jobs, Audit
+  log, Error logs, Sync history, Enrollments, Reconciliation and Device groups. Alerts, Legacy data and the
+  Employee report are not touched yet.
+- **Skipped because the system lacks them (owner to choose):**
+  - each person's Present/Absent today on the list and profile;
+  - Remember me and Forgot password;
+  - In/Out/Late badges on punches;
+  - period comparisons;
+  - check-in method chips and per-person shift;
+  - the theme switch;
+  - an unmatched-punch count.
+- **Local test copy for phone screenshots:** `/var/www/zkt-mobile` with its own `.env` (SQLite
+  `database/local-test.sqlite`, made-up data from a scratch seed script) on `127.0.0.1:8091`. Playwright
+  is in the session scratchpad and is lost on reboot. Never point that copy at the production database.
+- **Security debt:** a real-looking owner password is committed in `database/seeders/DatabaseSeeder.php` and
+  in `resources/js/spa/pages/Login.jsx` (shown in dev builds only) **(owner)**.
+- **Worktrees:** `zkt-responsive` (merged, can go), `zkt-companies`, and `zkt-mobile` (merged; it holds the
+  local test copy). A worktree's `vendor` must be a real copy (`cp -al`), not a symlink.
+- The `/tmp` data scripts from earlier sessions are gone. To remove the Demo company, a new script is needed.
 
 ### Added 2026-11-30 → 2026-12-01
 
