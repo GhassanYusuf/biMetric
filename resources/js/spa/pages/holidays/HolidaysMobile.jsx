@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Card, EmptyState, PageHeader } from '../../shared/ui';
+import { Button, Card, EmptyState } from '../../shared/ui';
+import { MPageHeaderCompat as PageHeader } from '../../shared/mobile';
 import { AttendanceRulesCard, CompanyRulesCard, DayBadge, companiesLabel, formatDate, partition } from './parts';
 
 // Mobile holidays: upcoming as tap-friendly cards; past behind a toggle so the

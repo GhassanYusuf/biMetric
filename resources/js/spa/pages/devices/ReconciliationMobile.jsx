@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, EmptyState, PageHeader, SectionCard, SelectField } from '../../shared/ui';
+import { Badge, Button, Card, EmptyState, SectionCard, SelectField } from '../../shared/ui';
+import { MPageHeaderCompat as PageHeader } from '../../shared/mobile';
 import { relativeTime } from './parts';
 import { RECON_LABELS, ReconStatusBadge } from './statusParts';
 

@@ -1,3 +1,4 @@
+import { MPageHeader } from '../../shared/mobile';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../shared/api';
 import { useAuth } from '../../shared/auth';
@@ -202,14 +203,24 @@ export default function Settings() {
         );
     }
 
+    // Phone header (owner's mobile redesign, 2026-12-03, s12). The settings themselves are the same cards on
+    // both sizes; on a phone they sit under the design's back-button header.
+    const phone = isPhone();
     const overridden = (plan?.devices || []).filter((d) => d.overrides);
     const notWritable = (plan?.devices || []).filter((d) => !d.supports_set_time);
 
     return (
         <div className="space-y-5">
-            <PageHeader title="Settings" subtitle="Company time zone and attendance schedule">
-                {notice && <InlineAlert tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</InlineAlert>}
-            </PageHeader>
+            {phone ? (
+                <>
+                    <MPageHeader back context="Company" title="Settings" />
+                    {notice && <InlineAlert tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</InlineAlert>}
+                </>
+            ) : (
+                <PageHeader title="Settings" subtitle="Company time zone and attendance schedule">
+                    {notice && <InlineAlert tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</InlineAlert>}
+                </PageHeader>
+            )}
 
             {saveError && (
                 <InlineAlert tone="error" onDismiss={() => setSaveError(null)}>
@@ -466,4 +477,10 @@ export default function Settings() {
             )}
         </div>
     );
+}
+
+// Below the desktop breakpoint (useDeviceClass uses 768 px). Read at render; the page re-renders on resize
+// through its own state often enough, and a phone does not change class mid-visit.
+function isPhone() {
+    return typeof window !== 'undefined' && window.innerWidth < 768;
 }

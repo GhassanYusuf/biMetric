@@ -1,4 +1,5 @@
-import { ActionMenu, Button, Card, EmptyState, PageHeader, SectionCard, SkeletonCards, Spinner } from '../../shared/ui';
+import { ActionMenu, Button, Card, EmptyState, SectionCard, SkeletonCards, Spinner } from '../../shared/ui';
+import { MPageHeaderCompat as PageHeader } from '../../shared/mobile';
 import { StatusBadge, SystemJobList, describe, jobActions, terminalsLabel, when } from './parts';
 
 // Mobile: the company's jobs as stacked cards, the system's own below — the same actions as desktop.

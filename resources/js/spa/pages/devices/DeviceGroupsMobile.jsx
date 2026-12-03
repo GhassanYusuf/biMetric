@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Badge, Button, Card, EmptyState, PageHeader, SelectField } from '../../shared/ui';
+import { Badge, Button, Card, EmptyState, SelectField } from '../../shared/ui';
+import { MPageHeaderCompat as PageHeader } from '../../shared/mobile';
 import { GROUP_COMMANDS, commandLabel } from './statusParts';
 
 /*

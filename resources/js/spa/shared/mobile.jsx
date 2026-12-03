@@ -329,3 +329,18 @@ export function MEmpty({ title, hint, action }) {
         </div>
     );
 }
+
+/**
+ * The design's header for the phone pages that still render the shared PageHeader's props (title, subtitle,
+ * actions as children): back button, subtitle as the grey context line, title, and the actions in a row
+ * beneath, so wide buttons are never squeezed into the header.
+ */
+export function MPageHeaderCompat({ title, subtitle, children, back = true }) {
+    return (
+        <div className="space-y-3">
+            <MPageHeader back={back} context={typeof subtitle === 'string' ? subtitle : undefined} title={title} />
+            {subtitle && typeof subtitle !== 'string' && <div className="text-sm text-[#6B6980]">{subtitle}</div>}
+            {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+        </div>
+    );
+}

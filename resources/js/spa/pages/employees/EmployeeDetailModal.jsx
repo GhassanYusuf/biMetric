@@ -1,3 +1,4 @@
+import { ICON, MAvatar, MBadge, MIcon, MKeyValue, MRoundButton } from '../../shared/mobile';
 import { useState } from 'react';
 import { api, ApiError } from '../../shared/api';
 import { Badge, Button, Card, InlineAlert, SelectField, Skeleton } from '../../shared/ui';
@@ -312,14 +313,46 @@ export default function EmployeeDetailModal({ employee, devices, canEnroll, canF
             role="presentation"
         >
             <Card
-                className="w-full max-w-lg rounded-b-none sm:rounded-2xl"
+                className="min-h-full w-full max-w-lg rounded-b-none md:min-h-0 sm:rounded-2xl"
                 onClick={(e) => e.stopPropagation()}
                 role="dialog"
                 aria-modal="true"
                 aria-label={`${employee.name} enrollment`}
             >
                 <div className="p-5">
-                    <div className="flex items-start justify-between gap-3">
+                    {/* Phone profile header (owner's mobile redesign, 2026-12-03, s04). Same person, drawn as the
+                        design's profile card; the desktop header below is unchanged and hidden on phones. */}
+                    <div className="md:hidden">
+                        <div className="flex items-center justify-between">
+                            <MRoundButton icon="close" label="Close" onClick={busy || deletingSlot != null ? undefined : onClose} />
+                            <span className="text-[15px] font-bold text-[#17152B]">Employee</span>
+                            <span className="h-11 w-11" aria-hidden="true" />
+                        </div>
+                        <div className="mt-4 flex flex-col items-center text-center">
+                            <MAvatar id={employee.id} name={employee.name} src={employee.photo_url} size="h-20 w-20" />
+                            <h2 className="mt-3 text-[22px] font-extrabold tracking-[-0.025em] text-[#17152B]">{employee.name}</h2>
+                            <p className="mt-0.5 text-[13px] text-[#6B6980]">
+                                {[employee.job_title, orgOf(employee).department || orgOf(employee).company, `#${employee.employee_code}`].filter(Boolean).join(' · ')}
+                            </p>
+                            <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                                <MBadge tone={employee.is_active ? 'success' : 'neutral'}>Employment: {employee.is_active ? 'Active' : 'Inactive'}</MBadge>
+                                <EmploymentBadges employee={employee} />
+                            </div>
+                            {(employee.mobile_phone || employee.email) && (
+                                <div className="mt-4 grid w-full grid-cols-2 gap-2">
+                                    {employee.mobile_phone ? <a href={`tel:${employee.mobile_phone}`} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#673DE6] bg-white text-[15px] font-bold text-[#4F2DBA]"><MIcon d={ICON.phone} />Call</a> : <span />}
+                                    {employee.email ? <a href={`mailto:${employee.email}`} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#673DE6] bg-white text-[15px] font-bold text-[#4F2DBA]"><MIcon d={ICON.mail} />Email</a> : <span />}
+                                </div>
+                            )}
+                        </div>
+                        <div className="mt-4 divide-y divide-[#F0EFF5] rounded-[20px] bg-[#F7F7FB]">
+                            <MKeyValue label="Employee ID" value={employee.employee_code} />
+                            <MKeyValue label="Company" value={orgOf(employee).company || '—'} />
+                            <MKeyValue label="Department" value={orgOf(employee).department || '—'} />
+                            {employee.attendance_logs_count != null && <MKeyValue label="Punches" value={employee.attendance_logs_count.toLocaleString()} />}
+                        </div>
+                    </div>
+                    <div className="hidden items-start justify-between gap-3 md:flex">
                         <div className="min-w-0">
                             <h2 className="truncate text-lg font-semibold tracking-[-0.01em] text-slate-900">
                                 {employee.name}

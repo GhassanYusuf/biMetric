@@ -1,4 +1,5 @@
-import { ActionMenu, Button, Card, EmptyState, PageHeader, SkeletonCards } from '../../shared/ui';
+import { ActionMenu, Button, Card, EmptyState, SkeletonCards } from '../../shared/ui';
+import { MPageHeaderCompat as PageHeader } from '../../shared/mobile';
 import { LevelCard, StatusBadge, Tabs, accessSummary, lastActive, userActions } from './parts';
 
 // Mobile: users as stacked cards, levels as stacked cards — the same actions as desktop.
