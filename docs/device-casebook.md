@@ -1,6 +1,6 @@
 # Device casebook
 
-**Last updated: 2026-12-01**
+**Last updated: 2026-12-15**
 
 The history of every problem met between this software and the terminals — what was
 seen, what was done about it, what the cause turned out to be, how it was fixed and
@@ -71,6 +71,7 @@ Template:
 
 | ID | Date | Devices | Title | Status |
 |---|---|---|---|---|
+| DC-055 | 2026-12-15 | IT ROOM (F18, 192.168.7.62) | Test User's card punch matched to nobody: the terminal held him as 981122445, the system as 100 | FIXED |
 | DC-054 | 2026-12-01 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 4 employees with no punches since 2026-11-15: nothing missing, the terminal holds none; its scheduled reads are undecodable between restarts | OPEN |
 | DC-053 | 2026-11-29 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 13 deletes acknowledged but not done (read back still there) — the drops-writes state again, 6 h after a restart; cleared by a restart | FIXED |
 | DC-052 | 2026-11-26 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | Push refused with 4994 "Error updating database" (restart cleared it); then a same-person push blocked by an unclaimed roster entry | FIXED |
@@ -129,6 +130,37 @@ Template:
 ---
 
 ## Entries
+
+### DC-055 — IT ROOM: Test User's card punch matched to nobody
+
+- **Date:** 2026-12-15
+- **Devices:** IT ROOM (#15, F18, 192.168.7.62)
+- **Direction:** device → software
+- **Symptom:** the owner scanned a card as Test User on IT ROOM. The 11:41 UTC sync imported the punch (11:40:18
+  UTC, verify 4 = card) as "1 not matched to an employee".
+- **What was done:** reads first (attendance_logs, employee_device_maps, device_roster_entries), then one
+  system-only correction run by the owner (`/tmp/test-user-fix.php --apply`).
+  - The terminal's own roster (read 02:31 UTC that day) holds "Test User" as user **981122445**, with a card
+    and finger 0 (entry #1457, `unclaimed`). It has **no user 100**.
+  - The system had employee #1987 "Test User", Personnel ID **100**, with an open link to IT ROOM at user 100
+    (map #5016). That link was stale: the record had been created or renumbered on the terminal itself.
+  - The roster read did not claim #1457, as designed (owner, 2026-11-26): an unclaimed entry is matched only
+    when the ID **and** the name agree, and here only the name did.
+  - The owner confirmed the right ID is 981122445. The correction, in one transaction:
+    1. closed map #5016;
+    2. `DeviceAdoptionService::claim(#1457 → #1987)`, which created map #5027 at 981122445 (card recorded) and
+       re-linked the punches;
+    3. set the Personnel ID to 981122445.
+    **Nothing was written to the terminal.**
+- **Root cause:** a person created or renumbered on the terminal by hand, which the system cannot see until a
+  roster read, and the ID rule then rightly declined to guess.
+- **Fix:** data only. **Undo:** `storage/app/test-user-fix-2026-12-15.json` holds the before-state (code 100,
+  map #5016 open, entry #1457 unclaimed, the 5 punch ids).
+- **Verified:** 2026-12-15. Code 981122445; map #5027 open with the card; 5 card punches credited (4 from
+  2026-10-26 and the 11:40 one); 0 punches left unmatched under 981122445.
+- **Evidence:** device_commands 140546 (sync); employee_device_maps #5016, #5027; device_roster_entries #1457.
+- **Status:** FIXED
+- **Keywords:** IT ROOM, Test User, 981122445, unmatched punch, card, roster, unclaimed, Personnel ID mismatch, claim
 
 ### DC-054 — Gems WorkShop: four employees with no punches, and reads that only work after a restart
 
