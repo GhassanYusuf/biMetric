@@ -1,0 +1,82 @@
+# CI/CD for biMetric (owner, 2026-12-27). docs/deployment.md explains every part of this file.
+#
+#   test    every push and pull request: the PHP suite (SQLite, no production data) and the frontend build,
+#           on a GitHub machine.
+#   deploy  a push to main whose tests passed: the live server updates itself, through a self-hosted runner
+#           on that server running /usr/local/sbin/zkt-deploy (scripts/deploy.sh, installed by hand).
+#           A push that brings a database migration STOPS before changing anything. To run it, use
+#           Actions > CI/CD > Run workflow, and tick "Run database migrations".
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_migrations:
+        description: Run database migrations (php artisan migrate --force) during this deploy
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, sqlite3, bcmath, zip, mbstring, intl
+          coverage: none
+
+      # The device library is a private repository (promoseven/biometric-protocol). A READ-ONLY deploy key
+      # on that repository, stored here as the secret BIOMETRIC_LIBRARY_KEY, lets composer fetch it.
+      - name: SSH key for the device library
+        env:
+          KEY: ${{ secrets.BIOMETRIC_LIBRARY_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Composer install
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Environment for the tests
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
+      # Built before the tests: the tests that render the app page need public/build/manifest.json.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Frontend build
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: PHP tests
+        run: php artisan test
+
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, zkt-production]
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment: production
+    steps:
+      - name: Deploy to the live server
+        run: sudo /usr/local/sbin/zkt-deploy "${{ github.sha }}" "${{ inputs.run_migrations == true && 'migrate' || 'no-migrate' }}"

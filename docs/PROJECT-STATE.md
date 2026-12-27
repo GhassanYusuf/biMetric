@@ -8,7 +8,7 @@ machine, or after a long gap, read this before reading code.
 Assistant memory does **not** travel between machines. This file does, because it
 is committed. That is the whole reason it exists.
 
-**Last updated: 2026-12-03**
+**Last updated: 2026-12-27**
 
 ---
 
@@ -80,7 +80,24 @@ Biometric terminals  →  OUR PRODUCT (the bridge)  →  customer's HR platform
 
 ## Where we stopped
 
-### Done on 2026-12-03 (resume here)
+### CI/CD, 2026-12-27 (resume here)
+
+- **Built, not yet switched on:** `.github/workflows/ci-cd.yml`, `scripts/deploy.sh` and `docs/deployment.md`.
+  - **Owner's choices:** deploy on every push to `main`; migrations only when approved through Run workflow
+    with "Run database migrations" ticked. Without that approval, a deploy that would migrate stops before
+    changing anything.
+  - **The test job** was checked on a clean export with only `.env.example`: 962 tests pass.
+- **Switching it on is owed (owner, admin on `GhassanYusuf/biMetric`).** Steps 1–5 in `docs/deployment.md`:
+  1. a read-only deploy key on `biometric-protocol` stored as the secret `BIOMETRIC_LIBRARY_KEY`;
+  2. the `production` environment;
+  3. a self-hosted runner, user `github-runner`, label `zkt-production`;
+  4. installing `zkt-deploy` and its sudoers line;
+  5. a first manual run.
+  Until then pushes run nothing, and deploys stay manual as before.
+- **Once it is on,** the live folder must hold nothing that is not on GitHub, or the deploy refuses. Work
+  committed here is fine once pushed.
+
+### Done on 2026-12-03
 
 - **Installable app and the owner's phone redesign are merged and live** (`main` at `6063f98`, pushed).
   - Built on branch `mobile-app` (worktree `/var/www/zkt-mobile`) from the owner's design in
