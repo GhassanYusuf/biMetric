@@ -80,6 +80,18 @@ Biometric terminals  →  OUR PRODUCT (the bridge)  →  customer's HR platform
 
 ## Where we stopped
 
+### Servers (owner, 2026-12-27)
+
+| Proxmox guest | Role | Address | Notes |
+|---|---|---|---|
+| **CT131 `zkt`** | **production**, this working tree | 192.168.0.39, https://zkt.takeone.bh through Cloudflare | Live terminals, SQL Server 192.168.7.8 `NewAttendance`. |
+| **CT104 `ZktStaging`** | **staging** | 192.168.1.57 | Debian LXC, 4 cores, 8 GB. Recreated 2026-12-27 (destroy 16:14, start 17:40 local). Nothing installed by us yet; no scheduled backup. |
+
+**Staging must never touch production:** its own database (not `NewAttendance`), and **no real terminals**.
+A staging copy pointed at a real terminal would read it, push to it and restart it before every operation
+(RestartBeforeOperation), alongside production: two systems fighting over one terminal. Give it no devices,
+or a spare test terminal, and an empty or anonymised database.
+
 ### CI/CD, 2026-12-27 (resume here)
 
 - **Built, not yet switched on:** `.github/workflows/ci-cd.yml`, `scripts/deploy.sh` and `docs/deployment.md`.

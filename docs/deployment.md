@@ -102,6 +102,12 @@ sudo visudo -cf /etc/sudoers.d/zkt-deploy
 GitHub → Actions → CI/CD → **Run workflow** on `main`. Both jobs should go green, and
 `storage/logs/deploy.log` should end with `deployed <sha>`.
 
+## Staging (CT104 `ZktStaging`, 192.168.1.57)
+
+A second LXC exists for staging (owner, 2026-12-27). Not wired into the pipeline yet. The natural next step
+is a second runner there, labelled `zkt-staging`, deploying pull requests or a `staging` branch, with its own
+`.env` (its own database, never `NewAttendance`) and **no real terminals**. See PROJECT-STATE, "Servers".
+
 ## Going back
 
 The failing run prints the command. In general:
