@@ -71,6 +71,7 @@ Template:
 
 | ID | Date | Devices | Title | Status |
 |---|---|---|---|---|
+| DC-057 | 2026-12-28 | City One Hotel; all terminals at risk | 'Unknown device command propagate_employee': the staging container's queue worker, on old code, was taking jobs from the production database | FIXED |
 | DC-056 | 2026-12-28 | City One Hotel (F18, internet) | Moving a user ID to the CPR shows 'Request failed (524)', yet the move succeeds: the save outlives Cloudflare's 100 s; now queued | FIXED |
 | DC-055 | 2026-12-15 | IT ROOM (F18, 192.168.7.62) | Test User's card punch matched to nobody: the terminal held him as 981122445, the system as 100 | FIXED |
 | DC-054 | 2026-12-01 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 4 employees with no punches since 2026-11-15: nothing missing, the terminal holds none; its scheduled reads are undecodable between restarts | OPEN |
@@ -131,6 +132,42 @@ Template:
 ---
 
 ## Entries
+
+### DC-057 — The staging container was running production's queue: "Unknown device command 'propagate_employee'"
+
+- **Date:** 2026-12-28
+- **Devices:** City One Hotel (#32) for the visible failure; any terminal could have been affected
+- **Direction:** software → device
+- **Symptom:** after the queued push went live (DC-056), the owner's push of Adel failed with "Command
+  propagate_employee failed: Unknown device command 'propagate_employee'" (command 179401, 13:28:31 UTC).
+  ABDUL's push nine minutes earlier (179378, 13:19:55) had succeeded.
+- **What was done:** reads only.
+  - This server's code was right: the handler had the new command since 13:00:09 UTC.
+  - Its only worker (`zkt-queue`, pid 71277) had started at 13:08 UTC, after the owner's queue:restart.
+  - No other worker ran on this server.
+  - `sys.dm_exec_sessions` on the production database showed three clients:
+    - **192.168.1.57 `ZktStaging` (php8.4)**, two sessions, active every second;
+    - this server;
+    - the database machine itself.
+  - The staging container (CT104, recreated 2026-12-27) had a copy of the app with production's `.env`. Its
+    queue worker, on older code, was taking jobs from production's `jobs` table. Whichever worker polled first
+    ran the job. Staging is on the same LAN, so it could reach the real terminals.
+  - The scheduled syncs were not doubled (one per terminal per run on 2026-12-27/28), so staging's scheduler
+    was not running; only its worker. The per-terminal lock is in the shared database cache, so two workers
+    never wrote to one terminal at once.
+- **Root cause:** a staging copy pointed at production's database. The exact case warned about in
+  PROJECT-STATE ("Staging must never touch production") on 2026-12-27.
+- **Fix:** the owner shut the staging container down at about 13:32 UTC. At 13:32:59 the production database
+  showed only this server and the database machine.
+  - **Before staging runs again (owner):**
+    - give it its own database;
+    - no real terminals;
+    - no queue worker or scheduler until both are true.
+- **Verified:** staging's sessions gone. Adel's push to be re-run by the owner on this server's worker.
+- **Evidence:** device_commands 179378 (succeeded), 179401 (failed); sys.dm_exec_sessions 13:29 and
+  13:32 UTC; the cache key `illuminate:queue:restart` (13:08 UTC).
+- **Status:** FIXED
+- **Keywords:** staging, ZktStaging, CT104, 192.168.1.57, production database, queue worker, jobs table, Unknown device command, propagate_employee, two workers
 
 ### DC-056 — City One Hotel: "Request failed (524)" when moving a user ID to the CPR, though it worked
 

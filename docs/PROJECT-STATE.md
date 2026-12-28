@@ -85,7 +85,11 @@ Biometric terminals  →  OUR PRODUCT (the bridge)  →  customer's HR platform
 | Proxmox guest | Role | Address | Notes |
 |---|---|---|---|
 | **CT131 `zkt`** | **production**, this working tree | 192.168.0.39, https://zkt.takeone.bh through Cloudflare | Live terminals, SQL Server 192.168.7.8 `NewAttendance`. |
-| **CT104 `ZktStaging`** | **staging** | 192.168.1.57 | Debian LXC, 4 cores, 8 GB. Recreated 2026-12-27 (destroy 16:14, start 17:40 local). Nothing installed by us yet; no scheduled backup. |
+| **CT104 `ZktStaging`** | **staging, SHUT DOWN 2026-12-28** | 192.168.1.57 | Debian LXC, 4 cores, 8 GB. Recreated 2026-12-27. Had production's `.env` and a running worker (DC-057). No scheduled backup. |
+
+**2026-12-28: it did (casebook DC-057).** Staging had been set up with production's `.env`, and its queue worker
+took production jobs on older code. The owner **shut CT104 down**. Before it runs again **(owner)**: its own
+database, no terminals, and no worker or scheduler until then.
 
 **Staging must never touch production:** its own database (not `NewAttendance`), and **no real terminals**.
 A staging copy pointed at a real terminal would read it, push to it and restart it before every operation
