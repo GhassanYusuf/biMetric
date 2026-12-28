@@ -154,6 +154,7 @@ export const COMMAND_LABELS = {
     clear_attendance: 'Clear punches',
     wipe_device: 'Wipe terminal',
     restart_device: 'Restart terminal',
+    propagate_employee: 'Push employee',
 };
 
 export function commandLabel(command) {

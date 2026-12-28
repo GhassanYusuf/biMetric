@@ -70,6 +70,21 @@ class DeviceCommandHandler
 
             DeviceCommand::RESTART_DEVICE => app(DeviceRestartService::class)->restart($device),
 
+            // The employee screen's push, one terminal per command (DC-056). The propagator reports a refusal or a
+            // failure as data, never by throwing, so the row succeeds and the result says what happened.
+            DeviceCommand::PROPAGATE_EMPLOYEE => (function () use ($device, $payload) {
+                $employee = $this->employee($payload);
+                $result = app(\App\Services\Employees\EmployeeDevicePropagator::class)->push(
+                    $employee, [$device], (bool) ($payload['to_employee_code'] ?? false), (bool) ($payload['apply_role'] ?? false),
+                );
+                $state = count($result['written']) ? 'written' : (count($result['failed']) ? 'failed' : 'skipped');
+
+                return [
+                    'message' => "{$employee->name} on {$device->name}: {$state}.",
+                    'raw' => ['propagation' => $result],
+                ];
+            })(),
+
             DeviceCommand::SYNC_ENROLLMENT => $this->users->syncEnrollmentState($device),
 
             DeviceCommand::IMPORT_EMPLOYEES => $this->importStaff($device),

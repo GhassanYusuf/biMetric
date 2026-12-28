@@ -62,6 +62,12 @@ class DeviceCommand extends Model
     // Reboot the terminal; done when it answers again (2026-10-26, DC-034).
     public const RESTART_DEVICE = 'restart_device';
 
+    // Write one employee onto this terminal as the employee screen's Save / Push does (EmployeeDevicePropagator),
+    // queued since 2026-12-28 (DC-056): run inside the web request, a move to a CPR on City One took ~107 s
+    // and Cloudflare cut the browser at 100 s with "Request failed (524)". Payload: employee_id,
+    // to_employee_code, apply_role. raw_response.propagation holds the propagator's written/skipped/failed.
+    public const PROPAGATE_EMPLOYEE = 'propagate_employee';
+
     protected $fillable = [
         'tenant_id', 'device_id', 'command', 'payload', 'status',
         'attempts', 'max_attempts', 'available_at', 'started_at', 'finished_at',

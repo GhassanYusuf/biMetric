@@ -71,7 +71,7 @@ Template:
 
 | ID | Date | Devices | Title | Status |
 |---|---|---|---|---|
-| DC-056 | 2026-12-28 | City One Hotel (F18, internet) | Moving a user ID to the CPR shows 'Request failed (524)', yet the move succeeds: the save outlives Cloudflare's 100 s | OPEN |
+| DC-056 | 2026-12-28 | City One Hotel (F18, internet) | Moving a user ID to the CPR shows 'Request failed (524)', yet the move succeeds: the save outlives Cloudflare's 100 s; now queued | FIXED |
 | DC-055 | 2026-12-15 | IT ROOM (F18, 192.168.7.62) | Test User's card punch matched to nobody: the terminal held him as 981122445, the system as 100 | FIXED |
 | DC-054 | 2026-12-01 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 4 employees with no punches since 2026-11-15: nothing missing, the terminal holds none; its scheduled reads are undecodable between restarts | OPEN |
 | DC-053 | 2026-11-29 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 13 deletes acknowledged but not done (read back still there) — the drops-writes state again, 6 h after a restart; cleared by a restart | FIXED |
@@ -152,13 +152,26 @@ Template:
   finishes. It is the same class as the 2026-09-14 Camelot 524 (PROJECT-STATE), which was fixed by queueing
   the sync. The ID move is the slowest push: delete, add, card, five fingers, each read back, to a terminal
   across the internet.
-- **Fix:** owed. Run the propagation as a queued device command and show its result when it finishes (rule 11:
-  "nothing that writes to a device runs in a web request"). **Workaround until then:** do these moves from the
+- **Fix:** (2026-12-28, owner: "build the background queue fix now") the screen's push is queued.
+  - `POST /employees/{id}/propagate` with `queue: true` creates one `propagate_employee` command per terminal
+    (max 1 attempt) and answers `202` with a batch.
+  - `GET /employees/{id}/propagate/{batch}` returns `done: false` while any command is open, then the same
+    written / skipped / failed and sentence as before.
+  - `Employees.jsx` asks every 2 s. After 6 s it says it is still working. After 15 minutes it stops asking,
+    and says the push carries on.
+  - The per-terminal lock now also lines a push up behind a sync on the same terminal.
+  - `RestartBeforeOperation` applies to the push like any operation: about 12 s more when the terminal was
+    not restarted in the last 30 minutes.
+  - Tests: `EmployeePropagationTest` (queued result, still-running, unknown batch).
+  - The old wording, kept for history: "Run the propagation as a queued device command and show its result
+    when it finishes (rule 11: nothing that writes to a device runs in a web request)."  **Workaround until then:** do these moves from the
   office network at `http://192.168.0.39`, which does not pass through Cloudflare. Or ignore the 524 and check
   the person: a retry is harmless and changes nothing.
-- **Verified:** the move for #3226 is complete: link at 050326023, 5 fingers.
-- **Evidence:** audit_logs for employee #3226, 2026-12-28 12:50–12:53 UTC; employee_device_maps for #3226.
-- **Status:** OPEN
+- **Verified:** the move for #3226 is complete: link at 050326023, 5 fingers. ABDELRAHMAN EYAZ MAHMOU (#3322)
+  showed the same at 12:54–12:56 UTC (~105 s, 2 fingers). The queued path is tested, not yet seen on City One
+  **(owner)**: the next CPR change should show "Writing … to the terminals" and then the result, with no 524.
+- **Evidence:** audit_logs for employees #3226 and #3322, 2026-12-28 12:50–12:56 UTC; employee_device_maps.
+- **Status:** FIXED
 - **Keywords:** City One Hotel, 524, Cloudflare, timeout, propagate, CPR, Personnel ID, move user ID, moveByReadding
 
 ### DC-055 — IT ROOM: Test User's card punch matched to nobody

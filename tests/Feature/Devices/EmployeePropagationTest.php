@@ -169,6 +169,72 @@ class EmployeePropagationTest extends TestCase
     }
 
     /**
+     * Queued (2026-12-28, DC-056): a move to a CPR on City One took ~107 s inside the request and Cloudflare cut
+     * the browser at 100 s. With `queue`, the request answers at once with a batch; one PROPAGATE_EMPLOYEE command
+     * per terminal does the work; the status endpoint returns the same written / skipped / failed when all are done.
+     * (The test queue runs jobs at once, so the batch is already finished when asked.)
+     */
+    public function test_a_queued_push_answers_at_once_and_reports_the_same_result_when_done(): void
+    {
+        $failing = $this->device('Broken Gate', Device::ADOPTED);
+        $driver = new class extends FakeBiometricDriver
+        {
+            public ?int $failOn = null;
+
+            public function saveUser(Device $device, string $userId, string $name, ?\Closure $guard = null, bool $onlyIfMissing = false, ?int $privilege = null, ?string $password = null): DeviceUser
+            {
+                if ($device->id === $this->failOn) {
+                    throw new DeviceException('The device did not answer.');
+                }
+
+                return parent::saveUser($device, $userId, $name, $guard, $onlyIfMissing, $privilege, $password);
+            }
+        };
+        $driver->failOn = $failing->id;
+        $this->app->instance(BiometricDeviceDriver::class, $driver);
+        // Not what this test is about: no restart before the push (RestartBeforeOperation has its own tests).
+        Device::withoutGlobalScopes()->whereIn('id', [$this->adopted->id, $failing->id])->update(['restart_before_operations' => false]);
+
+        $queued = $this->asAdmin()->postJson("/api/employees/{$this->employee->id}/propagate", [
+            'device_ids' => [$this->adopted->id, $failing->id],
+            'queue' => true,
+        ])->assertStatus(202);
+
+        $batch = $queued->json('data.batch');
+        $this->assertCount(2, $queued->json('data.commands'));
+        $this->assertSame(2, \App\Models\DeviceCommand::withoutGlobalScopes()->where('command', \App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->where('max_attempts', 1)->count());
+
+        $done = $this->asAdmin()->getJson("/api/employees/{$this->employee->id}/propagate/{$batch}")->assertOk();
+        $done->assertJsonPath('data.done', true)
+            ->assertJsonCount(1, 'data.written')
+            ->assertJsonPath('data.written.0.device_name', 'Main Gate')
+            ->assertJsonCount(1, 'data.failed')
+            ->assertJsonPath('data.failed.0.device_name', 'Broken Gate');
+        $this->assertStringContainsString('FAILED on Broken Gate', $done->json('message'));
+        $this->assertCount(1, $driver->writes);
+    }
+
+    public function test_a_queued_push_still_running_says_so_and_an_unknown_batch_is_refused(): void
+    {
+        Queue::fake();
+
+        $queued = $this->asAdmin()->postJson("/api/employees/{$this->employee->id}/propagate", [
+            'device_ids' => [$this->adopted->id],
+            'queue' => true,
+        ])->assertStatus(202);
+
+        $this->asAdmin()->getJson("/api/employees/{$this->employee->id}/propagate/{$queued->json('data.batch')}")
+            ->assertOk()->assertJsonPath('data.done', false)->assertJsonPath('data.pending', 1);
+
+        $this->asAdmin()->getJson("/api/employees/{$this->employee->id}/propagate/00000000-0000-0000-0000-000000000000")->assertNotFound();
+
+        Tenancy::set($this->tenant->id);
+        $other = Employee::create(['tenant_id' => $this->tenant->id, 'name' => 'Someone Else', 'employee_code' => '777', 'is_active' => true]);
+        Tenancy::clear();
+        $this->asAdmin()->getJson("/api/employees/{$other->id}/propagate/{$queued->json('data.batch')}")->assertNotFound();
+    }
+
+    /**
      * A person pushed to a terminal they are not on yet has no PIN there, and
      * pushEmployee() refuses rather than inventing one — so the propagator claims one
      * first. Without this the "Add them to" half of the dialog could only ever fail.

@@ -382,12 +382,19 @@ export default function Employees() {
         if (!deviceIds?.length) return null;
 
         try {
-            const res = await api.post(`/employees/${employee.id}/propagate`, {
+            /*
+             * Queued since 2026-12-28 (DC-056): the server answers at once with a batch, the terminals are written
+             * by the queue, and this waits by asking every 2 s. The form stays busy exactly as before and gets the
+             * same written / skipped / failed; nothing depends on Cloudflare's 100-second cut-off any more.
+             */
+            const queued = await api.post(`/employees/${employee.id}/propagate`, {
                 device_ids: deviceIds,
                 to_employee_code: toEmployeeCode,
                 // The Device role, only when this save changed it (2026-10-20).
                 apply_role: applyRole,
+                queue: true,
             });
+            const res = await waitForPropagation(employee, queued.data.batch);
             /*
              * The message names every terminal written, failed and skipped with why,
              * so it is deliberately not shortened here. A run with any failure is an
@@ -415,6 +422,28 @@ export default function Employees() {
                     error: message,
                 })),
             };
+        }
+    }
+
+    /**
+     * Asks how a queued push is going until every terminal is done (DC-056). Says once that it is still working
+     * when it takes a while (a terminal across the internet, or one busy with a sync), and gives up asking
+     * after 15 minutes, saying where to look; the push itself carries on.
+     */
+    async function waitForPropagation(employee, batch) {
+        const started = Date.now();
+        let told = false;
+        for (;;) {
+            await new Promise((r) => setTimeout(r, 2000));
+            const res = await api.get(`/employees/${employee.id}/propagate/${batch}`);
+            if (res.data?.done) return res;
+            if (!told && Date.now() - started > 6000) {
+                told = true;
+                toast.info(`Writing ${employee.name} to the terminals. A terminal across the internet can take a couple of minutes.`);
+            }
+            if (Date.now() - started > 15 * 60 * 1000) {
+                throw new ApiError('Still writing to the terminals after 15 minutes. It carries on in the background; see Devices for each terminal\'s result.', { status: 0 });
+            }
         }
     }
 

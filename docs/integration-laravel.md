@@ -312,6 +312,13 @@ Every queued device command except a health check or a restart may first restart
 already happened, if the device's setting and its model's confirmed `device.restart` allow it. The rules
 are in `docs/error-handling.md`, "Restart before every operation".
 
+## The employee screen's push is queued (2026-12-28, DC-056)
+
+`POST /employees/{id}/propagate` with `queue: true` → `202 {batch, commands}`, one `propagate_employee` command
+per terminal. `GET /employees/{id}/propagate/{batch}` → `{done:false, pending, running}` or
+`{done:true, written, skipped, failed}` plus the sentence. The screen asks every 2 s. Without `queue` the old
+synchronous push still runs: keep it for scripts only, because Cloudflare cuts any request at 100 s.
+
 ## Checklist for a new device operation
 
 1. Add a `DeviceCommand::*` constant.

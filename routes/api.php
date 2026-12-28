@@ -181,6 +181,8 @@ Route::middleware(['auth:sanctum', 'tenant', 'password.changed'])->group(functio
      * needs the answer in the same breath.
      */
     Route::post('employees/{employee}/propagate', [EmployeeController::class, 'propagate']);
+    // A queued push's progress and result (2026-12-28, DC-056).
+    Route::get('employees/{employee}/propagate/{batch}', [EmployeeController::class, 'propagationStatus'])->where('batch', '[0-9a-f-]{36}');
     /*
      * Folds duplicate employment records into one. It addresses no single employee —
      * the keeper and the records folded in are all in the body — so it is a POST to a

@@ -588,6 +588,9 @@ class EmployeeController extends Controller
      * become one — so the screen calls this straight afterwards with the terminals
      * the operator chose.
      *
+     * QUEUED SINCE 2026-12-28 (owner, DC-056) when the screen sends `queue`, which it always does: see below.
+     * The synchronous path stays for any other caller.
+     *
      * SYNCHRONOUS BY INSTRUCTION (2026-09-15). Rule 11 queues device writes, and its
      * reasons hold: retries, audit rows, no request timeout. What a queue cannot give
      * is an answer while the operator is standing at the screen, and that is the whole
@@ -623,12 +626,34 @@ class EmployeeController extends Controller
             'to_employee_code' => ['sometimes', 'boolean'],
             // Apply the Device role too (2026-10-20). Sent only when the save changed it.
             'apply_role' => ['sometimes', 'boolean'],
+            // Queue it and answer at once (2026-12-28, DC-056); the screen then asks propagationStatus().
+            'queue' => ['sometimes', 'boolean'],
         ]);
 
         $devices = Device::query()->whereIn('id', $data['device_ids'])->orderBy('name')->get();
 
         if ($devices->isEmpty()) {
             return ApiResponse::error('None of those terminals exist here.', ['device_ids' => ['Unknown device.']], 422);
+        }
+
+        /*
+         * QUEUED (owner, 2026-12-28, DC-056). Run inside the request, a move to a CPR on City One took ~107 s
+         * and Cloudflare cut the browser at 100 s with a 524 while PHP finished the job. Now one
+         * PROPAGATE_EMPLOYEE command per terminal: the per-terminal lock lines it up behind any sync on the
+         * same terminal, the row is audited, and the screen still gets its answer by asking until all are done.
+         * max_attempts 1: a push is not retried behind the operator's back.
+         */
+        if ($request->boolean('queue')) {
+            $bus = app(\App\Services\Devices\DeviceCommandBus::class);
+            $ids = $devices->map(fn (Device $d) => $bus->dispatch($d, \App\Models\DeviceCommand::PROPAGATE_EMPLOYEE, [
+                'employee_id' => $employee->id,
+                'to_employee_code' => (bool) ($data['to_employee_code'] ?? false),
+                'apply_role' => (bool) ($data['apply_role'] ?? false),
+            ], 1)->id)->values()->all();
+            $batch = (string) \Illuminate\Support\Str::uuid();
+            \Illuminate\Support\Facades\Cache::put("propagate:{$batch}", ['employee_id' => $employee->id, 'commands' => $ids], now()->addDay());
+
+            return ApiResponse::success(['batch' => $batch, 'commands' => $ids], 'Writing to the terminals in the background.', [], 202);
         }
 
         // Each device is a session, a read and a write. Four of them on a remote
@@ -639,6 +664,49 @@ class EmployeeController extends Controller
         $result = $propagator->push($employee, $devices, (bool) ($data['to_employee_code'] ?? false), (bool) ($data['apply_role'] ?? false));
 
         return ApiResponse::success($result, $this->describePropagation($employee, $result));
+    }
+
+    /**
+     * Where a queued push stands (2026-12-28, DC-056): `done: false` with how many terminals are still queued or
+     * running, then `done: true` with the same written / skipped / failed the synchronous push returned, and its
+     * sentence. A command that threw (unreachable terminal, lost job) counts as failed with its own message.
+     */
+    public function propagationStatus(Employee $employee, string $batch): JsonResponse
+    {
+        $this->authorize('pushToDevice', $employee);
+
+        $entry = \Illuminate\Support\Facades\Cache::get("propagate:{$batch}");
+        if (! is_array($entry) || (int) $entry['employee_id'] !== (int) $employee->id) {
+            return ApiResponse::error('That push is not known (it may be more than a day old).', [], 404);
+        }
+
+        $commands = \App\Models\DeviceCommand::query()->with('device:id,name')->whereIn('id', $entry['commands'])->get();
+        $open = $commands->filter(fn ($c) => ! $c->isFinished());
+        if ($open->isNotEmpty()) {
+            return ApiResponse::success([
+                'done' => false,
+                'pending' => $open->count(),
+                'running' => $open->where('status', \App\Models\DeviceCommand::STATUS_RUNNING)->count(),
+            ], 'Still writing to the terminals.');
+        }
+
+        $result = ['written' => [], 'skipped' => [], 'failed' => []];
+        foreach ($commands as $c) {
+            $p = $c->raw_response['propagation'] ?? null;
+            if (is_array($p)) {
+                foreach (['written', 'skipped', 'failed'] as $k) {
+                    array_push($result[$k], ...($p[$k] ?? []));
+                }
+                continue;
+            }
+            $result['failed'][] = [
+                'device_id' => $c->device_id,
+                'device_name' => $c->device?->name ?? "Terminal {$c->device_id}",
+                'error' => $c->message ?: 'The terminal could not be reached.',
+            ];
+        }
+
+        return ApiResponse::success(['done' => true] + $result, $this->describePropagation($employee->fresh(), $result));
     }
 
     /**
