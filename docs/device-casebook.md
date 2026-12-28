@@ -1,6 +1,6 @@
 # Device casebook
 
-**Last updated: 2026-12-15**
+**Last updated: 2026-12-28**
 
 The history of every problem met between this software and the terminals — what was
 seen, what was done about it, what the cause turned out to be, how it was fixed and
@@ -71,6 +71,7 @@ Template:
 
 | ID | Date | Devices | Title | Status |
 |---|---|---|---|---|
+| DC-056 | 2026-12-28 | City One Hotel (F18, internet) | Moving a user ID to the CPR shows 'Request failed (524)', yet the move succeeds: the save outlives Cloudflare's 100 s | OPEN |
 | DC-055 | 2026-12-15 | IT ROOM (F18, 192.168.7.62) | Test User's card punch matched to nobody: the terminal held him as 981122445, the system as 100 | FIXED |
 | DC-054 | 2026-12-01 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 4 employees with no punches since 2026-11-15: nothing missing, the terminal holds none; its scheduled reads are undecodable between restarts | OPEN |
 | DC-053 | 2026-11-29 | Gems WorkShop (F18, 95.84.64.159:4371, internet) | 13 deletes acknowledged but not done (read back still there) — the drops-writes state again, 6 h after a restart; cleared by a restart | FIXED |
@@ -130,6 +131,35 @@ Template:
 ---
 
 ## Entries
+
+### DC-056 — City One Hotel: "Request failed (524)" when moving a user ID to the CPR, though it worked
+
+- **Date:** 2026-12-28
+- **Devices:** City One Hotel (#32, F18, over the internet)
+- **Direction:** software → device
+- **Symptom:** owner: updating users to their CPR, the first try on each gives "Request failed (524)".
+- **What was done:** reads only (audit_logs, employee_device_maps, laravel.log, device log).
+  - Example, ABDELRAHMAN (#3226): the Personnel ID was changed 119-32 → 050326023 at 12:50:00 UTC.
+    - 12:50:43: the City One link moved from user 119 to 050326023.
+    - 12:51:36–47: 5 fingers (slots 2, 4, 5, 6, 7) were written back and read back.
+    - The F18 cannot renumber in place, so the move re-adds the person with card and fingers
+      (`moveByReadding`, rule 21). Over this link that took about **107 s**.
+  - The owner's retries at 12:52 and 12:53 found everything already in place (`slots_written: []`) and
+    changed nothing.
+  - Neither log has an error for these saves.
+- **Root cause:** `POST /employees/{id}/propagate` writes to the terminal **inside the web request** (time limit
+  180 s). Cloudflare cuts the browser's connection after **100 s** and shows 524, while PHP carries on and
+  finishes. It is the same class as the 2026-09-14 Camelot 524 (PROJECT-STATE), which was fixed by queueing
+  the sync. The ID move is the slowest push: delete, add, card, five fingers, each read back, to a terminal
+  across the internet.
+- **Fix:** owed. Run the propagation as a queued device command and show its result when it finishes (rule 11:
+  "nothing that writes to a device runs in a web request"). **Workaround until then:** do these moves from the
+  office network at `http://192.168.0.39`, which does not pass through Cloudflare. Or ignore the 524 and check
+  the person: a retry is harmless and changes nothing.
+- **Verified:** the move for #3226 is complete: link at 050326023, 5 fingers.
+- **Evidence:** audit_logs for employee #3226, 2026-12-28 12:50–12:53 UTC; employee_device_maps for #3226.
+- **Status:** OPEN
+- **Keywords:** City One Hotel, 524, Cloudflare, timeout, propagate, CPR, Personnel ID, move user ID, moveByReadding
 
 ### DC-055 — IT ROOM: Test User's card punch matched to nobody
 
