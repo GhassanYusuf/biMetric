@@ -48,7 +48,8 @@ class LiveController extends Controller
         $user = $request->user();
 
         return ApiResponse::success([
-            'employees' => $this->stamp(Employee::query(), Company::query(), Department::query(), EmployeeDeviceMap::query(), AccessCard::query(), BiometricTemplate::query()),
+            // company_employee since 2026-12-30: adding someone's second company moves the Employees page's tree.
+            'employees' => $this->stamp(Employee::query(), Company::query(), Department::query(), EmployeeDeviceMap::query(), AccessCard::query(), BiometricTemplate::query(), \App\Models\CompanyEmployee::query()),
             'devices' => $this->stamp(Device::query(), DeviceCommand::query(), DeviceGroup::query(), DeviceRosterEntry::query()),
             'attendance' => $this->stamp(AttendanceLog::query(), AttendanceSyncRun::query()),
             'enrollment' => $this->stamp(EnrollmentSession::query()),

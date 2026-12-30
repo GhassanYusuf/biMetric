@@ -136,12 +136,9 @@ class EmployeeResource extends JsonResource
         ];
     }
 
-    /** Department names, read once per request for all rows (only people at several places ask). */
+    /** A department's name (only people at several places ask, so a query each costs little and is never stale). */
     private static function departmentName(int $id): ?string
     {
-        static $names = null;
-        $names ??= \App\Models\Department::query()->pluck('name', 'id')->all();
-
-        return $names[$id] ?? null;
+        return \App\Models\Department::query()->whereKey($id)->value('name');
     }
 }

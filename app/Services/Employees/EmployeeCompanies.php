@@ -49,6 +49,10 @@ final class EmployeeCompanies
             $employee->forceFill(['company_id' => $main['company_id'] ?? null, 'department_id' => $main['department_id'] ?? null]);
             if ($employee->isDirty(['company_id', 'department_id'])) {
                 $employee->save();
+            } else {
+                // Only the extra companies changed: still a change to this person, so every open page refreshes
+                // (rule 18: updated_at moves the live stamp and the employees module's MQTT event).
+                $employee->touch();
             }
         });
     }
