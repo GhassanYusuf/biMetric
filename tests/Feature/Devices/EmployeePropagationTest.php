@@ -215,6 +215,23 @@ class EmployeePropagationTest extends TestCase
         $this->assertCount(1, $driver->writes);
     }
 
+    /** 2026-12-30: a push goes on the "interactive" queue, which both workers take before the hourly reads. */
+    public function test_a_queued_push_goes_on_the_interactive_queue_and_a_sync_does_not(): void
+    {
+        Queue::fake();
+
+        $this->asAdmin()->postJson("/api/employees/{$this->employee->id}/propagate", [
+            'device_ids' => [$this->adopted->id],
+            'queue' => true,
+        ])->assertStatus(202);
+        Queue::assertPushedOn('interactive', \App\Jobs\ProcessDeviceCommand::class);
+
+        Tenancy::set($this->tenant->id);
+        app(\App\Services\Devices\DeviceCommandBus::class)->dispatch($this->adopted, \App\Models\DeviceCommand::SYNC_ATTENDANCE);
+        Tenancy::clear();
+        Queue::assertPushedOn('default', \App\Jobs\ProcessDeviceCommand::class);
+    }
+
     public function test_a_queued_push_still_running_says_so_and_an_unknown_batch_is_refused(): void
     {
         Queue::fake();

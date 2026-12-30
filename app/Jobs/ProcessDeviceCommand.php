@@ -190,7 +190,7 @@ class ProcessDeviceCommand implements ShouldQueue
 
         $command->forceFill(['status' => DeviceCommand::STATUS_QUEUED])->save();
 
-        self::dispatch($command->id)->delay(now()->addSeconds(max($delay, 5)));
+        self::dispatch($command->id)->onQueue(DeviceCommand::queueFor($command->command))->delay(now()->addSeconds(max($delay, 5)));
     }
 
     /**

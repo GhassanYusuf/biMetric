@@ -47,7 +47,7 @@ class DeviceCommandBus
             'requested_by' => Auth::id(),
         ]);
 
-        ProcessDeviceCommand::dispatch($record->id);
+        ProcessDeviceCommand::dispatch($record->id)->onQueue(DeviceCommand::queueFor($command));
 
         return $record;
     }
@@ -111,7 +111,7 @@ class DeviceCommandBus
             'error' => null,
         ])->save();
 
-        ProcessDeviceCommand::dispatch($command->id);
+        ProcessDeviceCommand::dispatch($command->id)->onQueue(DeviceCommand::queueFor($command->command));
 
         return $command;
     }

@@ -516,6 +516,12 @@ ACKed and then dropped (DC-034, DC-052, DC-053), and bulk reads that come back u
 Cost: about 10–25 s more per operation, and the terminal is out during that time, so a person punching at
 that moment retries. Scheduled operations restart about four times a day per terminal.
 
+## Queue lanes and two workers (2026-12-30)
+
+What an operator waits on (`DeviceCommand::INTERACTIVE`) goes on the `interactive` queue, which both workers
+take before `default`. A retry stays in its lane. `DB_QUEUE_RETRY_AFTER` must stay above the workers'
+`--timeout`, or a long job is run twice. See `docs/deployment.md`, "Queue workers".
+
 ## Undecodable is not "no data"
 
 The same principle in the template codec: an undecodable fingerprint table returns

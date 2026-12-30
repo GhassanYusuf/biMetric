@@ -106,7 +106,9 @@ sleep 3
 problems=()
 code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: zkt.takeone.bh' http://127.0.0.1/app/login || echo 000)
 [ "$code" = 200 ] || problems+=("the site answered $code instead of 200")
-systemctl is-active --quiet zkt-queue || problems+=("the queue worker (zkt-queue) is not running")
+for w in zkt-queue zkt-queue-2; do
+    systemctl is-active --quiet "$w" || problems+=("the queue worker $w is not running")
+done
 crontab -l -u "$WWW" 2>/dev/null | grep -q 'schedule:run' || problems+=("the scheduler is missing from www-data's crontab")
 
 if [ ${#problems[@]} -gt 0 ]; then

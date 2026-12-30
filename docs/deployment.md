@@ -102,6 +102,25 @@ sudo visudo -cf /etc/sudoers.d/zkt-deploy
 GitHub → Actions → CI/CD → **Run workflow** on `main`. Both jobs should go green, and
 `storage/logs/deploy.log` should end with `deployed <sha>`.
 
+## Queue workers (2026-12-30)
+
+Two identical workers, `zkt-queue` and `zkt-queue-2`. The service files are in `deploy/systemd/` and are
+installed by `sudo bash deploy/install-queue-workers.sh`.
+
+- **Two lanes.** `--queue=interactive,default`: what an operator waits on goes on `interactive`
+  (`DeviceCommand::INTERACTIVE`: push, remove, enrol, delete finger, clear card, restart, read info, rebuild one
+  person). Both workers take that lane first. The hourly reads, clock jobs, health checks and roster reads stay
+  on `default`. Before this, a push waited about 11 minutes behind the 09:00 reads.
+- **Two workers.** A long read on one terminal (JJs took about 4 minutes) no longer holds up another terminal.
+  Two jobs never touch the same terminal at once: `ProcessDeviceCommand`'s per-device lock.
+- **`DB_QUEUE_RETRY_AFTER=1900` in `.env`**, above `--timeout=1800`. Without it, a job still running after the
+  default 90 s would be handed to the other worker and run twice. A City One push takes about 150 s.
+- **`TimeoutStopSec=1900`:** a stop or restart lets the job in hand finish, so a push is never cut off between
+  removing and re-adding someone.
+- `php artisan queue:restart` restarts both workers.
+
+On a new server, run `deploy/install-queue-workers.sh` after the code and `.env` are in place.
+
 ## Staging (CT104 `ZktStaging`, 192.168.1.57)
 
 A second LXC exists for staging (owner, 2026-12-27). Not wired into the pipeline yet. The natural next step

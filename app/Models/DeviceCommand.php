@@ -68,6 +68,36 @@ class DeviceCommand extends Model
     // to_employee_code, apply_role. raw_response.propagation holds the propagator's written/skipped/failed.
     public const PROPAGATE_EMPLOYEE = 'propagate_employee';
 
+    /*
+     * The queue a command goes on (2026-12-30, owner). "interactive" is what an operator is waiting on at the
+     * screen; both workers take it before "default" (deploy/systemd/zkt-queue*.service), so a push no longer
+     * waits behind the hourly reads (~11 minutes on 2026-12-30). Reads, clock jobs, health checks, roster reads
+     * and bulk operations stay on "default".
+     */
+    public const QUEUE_INTERACTIVE = 'interactive';
+
+    public const QUEUE_DEFAULT = 'default';
+
+    public const INTERACTIVE = [
+        self::PROPAGATE_EMPLOYEE,
+        self::PUSH_USER,
+        self::REMOVE_USER,
+        self::REMOVE_USERS,
+        self::ENROLL_FINGERPRINT,
+        self::ENROLL_CARD,
+        self::DELETE_FINGERPRINT,
+        self::CLEAR_CARD,
+        self::RESTART_DEVICE,
+        self::READ_INFO,
+        self::REBUILD_PERSON,
+        self::REBUILD_REMOVE,
+    ];
+
+    public static function queueFor(string $command): string
+    {
+        return in_array($command, self::INTERACTIVE, true) ? self::QUEUE_INTERACTIVE : self::QUEUE_DEFAULT;
+    }
+
     protected $fillable = [
         'tenant_id', 'device_id', 'command', 'payload', 'status',
         'attempts', 'max_attempts', 'available_at', 'started_at', 'finished_at',

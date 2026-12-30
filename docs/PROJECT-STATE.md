@@ -8,7 +8,7 @@ machine, or after a long gap, read this before reading code.
 Assistant memory does **not** travel between machines. This file does, because it
 is committed. That is the whole reason it exists.
 
-**Last updated: 2026-12-27**
+**Last updated: 2026-12-30**
 
 ---
 
@@ -79,6 +79,14 @@ Biometric terminals  →  OUR PRODUCT (the bridge)  →  customer's HR platform
 ---
 
 ## Where we stopped
+
+### Queue, 2026-12-30
+
+- **Two queue workers** (`zkt-queue`, `zkt-queue-2`) with an `interactive` lane taken first, from
+  `deploy/systemd/`.
+- `.env` has `DB_QUEUE_RETRY_AFTER=1900`.
+- Why: a push waited about 11 minutes behind the hourly reads. See `docs/deployment.md`.
+- The employee merge now keeps one copy when both records hold the same finger on one terminal (it was a 500).
 
 ### Servers (owner, 2026-12-27)
 

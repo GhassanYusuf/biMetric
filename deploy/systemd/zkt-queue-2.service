@@ -1,0 +1,32 @@
+[Unit]
+Description=ZKT attendance queue worker (second) (Laravel database queue)
+After=network.target
+
+[Service]
+# Device commands (attendance sync, enrollment, pushes) run here, not in web
+# requests — see CLAUDE.md rule 11 and docs/deployment.md. Without a worker
+# every queued command sits unprocessed and the UI spins forever.
+#
+# TWO workers since 2026-12-30 (owner): zkt-queue and zkt-queue-2, identical.
+#  - --queue=interactive,default: what an operator is waiting on (a push, an
+#    enrolment, a restart) is always taken before the hourly reads, so a push no
+#    longer waits ~11 minutes behind them.
+#  - two of them: a long read on one terminal no longer holds up another. Two jobs
+#    never touch the SAME terminal at once: ProcessDeviceCommand's per-device lock.
+#  - DB_QUEUE_RETRY_AFTER (.env) must stay above --timeout, or a job still running
+#    would be handed to the other worker and run twice.
+User=www-data
+Group=www-data
+Restart=always
+RestartSec=3
+WorkingDirectory=/var/www/zkt
+# --tries=25/--max-time keep the process fresh; the DeviceCommand ROW owns domain
+# retries/backoff, so the queue only needs to survive releases (rule 11).
+ExecStart=/usr/bin/php /var/www/zkt/artisan queue:work database --queue=interactive,default --sleep=3 --tries=25 --max-time=3600 --timeout=1800
+StartLimitIntervalSec=0
+# A stop or restart lets the job in hand finish first (the worker exits after it on SIGTERM): never cut a push
+# off between removing and re-adding someone on an F18. Above --timeout.
+TimeoutStopSec=1900
+
+[Install]
+WantedBy=multi-user.target
