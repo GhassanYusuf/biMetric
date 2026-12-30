@@ -19,6 +19,7 @@ use App\Services\Employees\EmployeeDevicePropagator;
 use App\Support\Tenancy;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
 use Promoseven\Biometric\Exception\DeviceException;
@@ -512,6 +513,47 @@ class EmployeePropagationTest extends TestCase
             'action' => 'employee.merged',
             'auditable_id' => $this->employee->id,
         ]);
+    }
+
+    /**
+     * 2026-12-30, ABDUL (#3221) into ABDHUL MALIK (#3343): City One held the person twice, each user with fingers
+     * 2–7, so both records had a template for the same (terminal, finger) and the merge died on the unique index
+     * with a 500. Now the keeper's copy of each finger stays, the other is named in the audit, and waivers for
+     * the same day collapse the same way.
+     */
+    public function test_two_records_with_the_same_fingers_on_one_terminal_merge_keeping_the_keepers(): void
+    {
+        Tenancy::set($this->tenant->id);
+        $duplicate = Employee::create(['tenant_id' => $this->tenant->id, 'name' => 'Aisha R', 'employee_code' => '904', 'is_active' => true]);
+        $tpl = fn (Employee $e, int $slot, string $bytes) => \App\Models\BiometricTemplate::create([
+            'tenant_id' => $this->tenant->id, 'employee_id' => $e->id, 'device_id' => $this->adopted->id,
+            'finger_slot' => $slot, 'template' => base64_encode($bytes), 'template_size' => strlen($bytes),
+            'template_sha1' => sha1($bytes), 'verified_at' => now(),
+        ]);
+        $tpl($this->employee, 2, 'keeper-2');
+        $tpl($duplicate, 2, 'folded-2');   // collides, differs
+        $tpl($duplicate, 3, 'folded-3');   // only the folded record has finger 3
+        DB::table('attendance_waivers')->insert([
+            ['tenant_id' => $this->tenant->id, 'employee_id' => $this->employee->id, 'date' => '2026-12-25', 'created_at' => now(), 'updated_at' => now()],
+            ['tenant_id' => $this->tenant->id, 'employee_id' => $duplicate->id, 'date' => '2026-12-25', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        Tenancy::clear();
+
+        $this->asAdmin()->postJson('/api/employees/merge', [
+            'keep_id' => $this->employee->id,
+            'merge_ids' => [$duplicate->id],
+        ])->assertOk();
+
+        $kept = DB::table('biometric_templates')->where('employee_id', $this->employee->id)->orderBy('finger_slot')->get(['finger_slot', 'template_sha1']);
+        $this->assertSame([2, 3], $kept->pluck('finger_slot')->map(fn ($v) => (int) $v)->all());
+        $this->assertSame(sha1('keeper-2'), $kept[0]->template_sha1, "the keeper's own finger 2 stays");
+        $this->assertSame(sha1('folded-3'), $kept[1]->template_sha1, 'a finger only the folded record had comes across');
+        $this->assertSame(1, DB::table('attendance_waivers')->where('employee_id', $this->employee->id)->count());
+
+        $audit = json_decode(DB::table('audit_logs')->where('action', 'employee.merged')->value('changes'), true);
+        $this->assertSame(sha1('folded-2'), $audit['fingerprints_superseded'][0]['sha1']);
+        $this->assertFalse($audit['fingerprints_superseded'][0]['same_as_kept']);
+        $this->assertSame('2026-12-25', substr((string) $audit['waivers_superseded'][0]['date'], 0, 10));
     }
 
     public function test_merging_a_record_into_itself_is_refused(): void

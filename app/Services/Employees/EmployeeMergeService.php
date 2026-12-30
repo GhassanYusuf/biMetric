@@ -169,6 +169,12 @@ class EmployeeMergeService
 
         DB::transaction(function () use ($keeper, $folded, $mergeIds, $actorId, &$rows) {
             $rows['mappings_closed'] = $this->closeCompetingMappings($keeper->id, $mergeIds);
+            // Rows that one person may hold only once (one finger per terminal, one waiver per day) would
+            // collide when they move to the keeper (2026-12-30). Settled first, and every one set aside is named
+            // in the audit entry below.
+            $superseded = $this->settleOneOfEach($keeper->id, $mergeIds);
+            $rows['fingerprints_superseded'] = count($superseded['fingerprints']);
+            $rows['waivers_superseded'] = count($superseded['waivers']);
 
             foreach (self::OWNED_BY_EMPLOYEE as $table) {
                 $rows[$table] = DB::table($table)
@@ -204,6 +210,11 @@ class EmployeeMergeService
                     // folded record would vanish with no trace of ever existing.
                     'fields_filled' => $plan['filled'],
                     'field_conflicts' => $plan['conflicts'],
+                    // A finger both records had on the same terminal keeps ONE copy; the others are named here
+                    // (hash only, never the template). Those fingers are still on the terminal under the merged
+                    // record's old user ID until that user is tidied away (2026-12-30).
+                    'fingerprints_superseded' => $superseded['fingerprints'],
+                    'waivers_superseded' => $superseded['waivers'],
                 ],
             ]);
 
@@ -211,6 +222,65 @@ class EmployeeMergeService
         });
 
         return ['keep' => $keeper->id, 'merged' => count($mergeIds), 'rows' => $rows];
+    }
+
+    /**
+     * Leaves ONE row where the keeper may hold only one, before the rows are re-pointed (2026-12-30).
+     *
+     * Found merging ABDUL (#3221) into ABDHUL MALIK (#3343): City One Hotel held the person twice, each user with
+     * fingers 2–7, so both records had a stored template for the same (terminal, finger), and the unique index
+     * on biometric_templates refused the move with a 500. Nothing had changed (one transaction).
+     *
+     *   fingerprints  per (terminal, finger): the KEEPER's copy when it has one, because its terminal user is the
+     *                 one that stays current (closeCompetingMappings keeps the keeper's mapping); otherwise the
+     *                 most recently verified. An identical copy (same hash) costs nothing to drop.
+     *   waivers       per day: the keeper's waiver when it has one, otherwise the newest.
+     *
+     * The rows set aside are deleted with the records they belonged to (rule 19 allows a stored template to go
+     * with its employee) and named in the audit entry. A superseded finger is not lost from the hardware: the
+     * terminal still holds it under the merged record's old user ID, closed but not deleted.
+     *
+     * @param  list<int>  $mergeIds
+     * @return array{fingerprints: list<array<string,mixed>>, waivers: list<array<string,mixed>>}
+     */
+    private function settleOneOfEach(int $keepId, array $mergeIds): array
+    {
+        $ids = array_merge([$keepId], $mergeIds);
+        $out = ['fingerprints' => [], 'waivers' => []];
+
+        $templates = DB::table('biometric_templates')->whereIn('employee_id', $ids)
+            ->get(['id', 'employee_id', 'device_id', 'finger_slot', 'template_sha1', 'verified_at', 'enrolled_at']);
+        foreach ($templates->groupBy(fn ($t) => $t->device_id.'|'.$t->finger_slot) as $copies) {
+            if ($copies->count() < 2) {
+                continue;
+            }
+            $keep = $copies->firstWhere('employee_id', $keepId)
+                ?? $copies->sortByDesc(fn ($t) => (string) ($t->verified_at ?? $t->enrolled_at ?? ''))->first();
+            foreach ($copies->where('id', '!=', $keep->id) as $drop) {
+                $out['fingerprints'][] = [
+                    'device_id' => (int) $drop->device_id,
+                    'finger_slot' => (int) $drop->finger_slot,
+                    'from_employee' => (int) $drop->employee_id,
+                    'sha1' => $drop->template_sha1,
+                    'same_as_kept' => $drop->template_sha1 !== null && $drop->template_sha1 === $keep->template_sha1,
+                ];
+                DB::table('biometric_templates')->where('id', $drop->id)->delete();
+            }
+        }
+
+        $waivers = DB::table('attendance_waivers')->whereIn('employee_id', $ids)->get(['id', 'employee_id', 'date', 'created_at']);
+        foreach ($waivers->groupBy(fn ($w) => (string) $w->date) as $day => $copies) {
+            if ($copies->count() < 2) {
+                continue;
+            }
+            $keep = $copies->firstWhere('employee_id', $keepId) ?? $copies->sortByDesc('created_at')->first();
+            foreach ($copies->where('id', '!=', $keep->id) as $drop) {
+                $out['waivers'][] = ['date' => $day, 'from_employee' => (int) $drop->employee_id];
+                DB::table('attendance_waivers')->where('id', $drop->id)->delete();
+            }
+        }
+
+        return $out;
     }
 
     /**
