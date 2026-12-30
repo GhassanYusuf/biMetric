@@ -87,6 +87,13 @@ Biometric terminals  →  OUR PRODUCT (the bridge)  →  customer's HR platform
 - `.env` has `DB_QUEUE_RETRY_AFTER=1900`.
 - Why: a push waited about 11 minutes behind the hourly reads. See `docs/deployment.md`.
 - The employee merge now keeps one copy when both records hold the same finger on one terminal (it was a 500).
+- **One employee in several companies, live 2026-12-30** (owner). `company_employee` holds a department per
+  company and one main company. A day belongs to the company where it began (first punch to last punch,
+  wherever they were). Days with no punch belong to the main company. Each person carries a "2 places" badge.
+  Migration `2026_12_30_120000` has been run, with 447 memberships backfilled. Details are in
+  `docs/integration-laravel.md`.
+- The integration API (v1) still reports one company per employee, the main one. Extend it only if a
+  consumer asks **(owner)**.
 
 ### Servers (owner, 2026-12-27)
 
