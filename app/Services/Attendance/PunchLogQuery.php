@@ -52,7 +52,7 @@ final class PunchLogQuery
             ->when($selfOnly, fn ($q) => $q->where('employee_id', $user->employee_id))
             ->when(! $selfOnly && $value('employee_id') !== null, fn ($q) => $q->where('employee_id', (int) $filters['employee_id']))
             ->when($value('device_id') !== null, fn ($q) => $q->where('device_id', (int) $filters['device_id']))
-            ->when($value('company_id') === 'none', fn ($q) => $q->whereHas('employee', fn ($e) => $e->whereNull('company_id')))
+            ->when($value('company_id') === 'none', fn ($q) => $q->whereIn('employee_id', fn ($e) => $e->select('id')->from('employees')->whereNull('company_id')))
             /*
              * A company's punches are its own employees' (from any terminal) AND every punch on its own
              * terminals by someone from another company (owner, 2026-12-01: "show the employee in both, the
@@ -62,12 +62,15 @@ final class PunchLogQuery
             ->when(
                 $value('company_id') !== null && $value('company_id') !== 'none',
                 fn ($q) => $q->where(fn ($w) => $w
-                    ->whereHas('employee', fn ($e) => $e->where('company_id', (int) $filters['company_id']))
+                    // His punches when this is one of his companies (company_employee, 2026-12-30).
+                    ->whereIn('employee_id', fn ($m) => $m->select('employee_id')->from('company_employee')->where('company_id', (int) $filters['company_id'])
+                        ->union(\Illuminate\Support\Facades\DB::table('employees')->select('id')->where('company_id', (int) $filters['company_id'])))
                     ->orWhere(fn ($g) => $g
                         ->whereNotNull('employee_id')
                         ->whereIn('device_id', fn ($d) => $d->select('id')->from('devices')->where('company_id', (int) $filters['company_id'])))),
             )
-            ->when($value('department_id') !== null, fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('department_id', (int) $filters['department_id'])))
+            ->when($value('department_id') !== null, fn ($q) => $q->whereIn('employee_id', fn ($m) => $m->select('employee_id')->from('company_employee')->where('department_id', (int) $filters['department_id'])
+                ->union(\Illuminate\Support\Facades\DB::table('employees')->select('id')->where('department_id', (int) $filters['department_id']))))
             // Every word must match the employee's first name, last name or code, or
             // the PIN the terminal stamped — the same rule as the Employees search, so
             // the full name as displayed finds the person. A punch nobody is linked to

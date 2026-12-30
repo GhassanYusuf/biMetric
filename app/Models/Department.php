@@ -32,9 +32,10 @@ class Department extends Model
         return $this->belongsTo(Company::class);
     }
 
-    public function employees(): HasMany
+    /** Everyone filed under this department in one of their companies (company_employee, 2026-12-30). */
+    public function employees(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
-        return $this->hasMany(Employee::class);
+        return $this->belongsToMany(Employee::class, 'company_employee', 'department_id', 'employee_id')->withPivot(['company_id', 'is_primary']);
     }
 
     /** "PROMOSEVEN › Finance": the name as screens and reports print it. Load `company`. */

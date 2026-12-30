@@ -54,8 +54,10 @@ class PayrollReport
          */
         $batch = SummaryBatch::for($employees, $fromDate, $toDate);
 
-        $rows = $employees->map(function (Employee $employee) use ($from, $to, $batch) {
-            $summary = $this->summaries->summary($employee, $from, $to, $batch);
+        $reportCompany = $scope?->reportCompany();
+        $rows = $employees->map(function (Employee $employee) use ($from, $to, $batch, $reportCompany) {
+            // A company's payroll counts only its share of someone at several places (2026-12-30).
+            $summary = $this->summaries->summary($employee, $from, $to, $batch, $reportCompany);
 
             return [
                 'employee_id' => $employee->id,

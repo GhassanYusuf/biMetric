@@ -209,8 +209,9 @@ class PayrollReportTest extends TestCase
 
         $count = count(DB::getQueryLog());
 
+        // 9 since 2026-12-30: one more, batch-wide, for the memberships of people at several places.
         $this->assertLessThanOrEqual(
-            8,
+            9,
             $count,
             "The payroll report issued {$count} queries for 5 employees. It used to issue three PER employee — "
             .'see SummaryBatch. Pass the batch down rather than letting summary() read for itself.',

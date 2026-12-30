@@ -40,9 +40,13 @@ class Company extends Model
         return $this->hasMany(Department::class);
     }
 
-    public function employees(): HasMany
+    /**
+     * Everyone who belongs to this company, as main company or not (company_employee, 2026-12-30). Counts on the
+     * Companies page and the delete guard use it, so a person at two places counts in both.
+     */
+    public function employees(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
-        return $this->hasMany(Employee::class);
+        return $this->belongsToMany(Employee::class, 'company_employee')->withPivot(['department_id', 'is_primary']);
     }
 
     public function manager(): BelongsTo

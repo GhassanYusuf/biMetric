@@ -84,7 +84,8 @@ class AttendanceReport
 
         foreach ($employees as $employee) {
             $trackingFrom = EmployeeReportService::trackingFromValues($employee->hired_date, $firstPunch[$employee->id] ?? null);
-            $summary = $this->summaries->summary($employee, $prevFrom->format('Y-m-d'), $toDate->format('Y-m-d'), $batch);
+            // A company's report shows only its share of someone at several places (2026-12-30).
+            $summary = $this->summaries->summary($employee, $prevFrom->format('Y-m-d'), $toDate->format('Y-m-d'), $batch, $scope->reportCompany());
             $own = $batch->rulesFor($employee->id);
             $leftEarlyBefore = $own->leftEarlyBeforeMinutes();
 
