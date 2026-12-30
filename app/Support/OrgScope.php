@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\Builder;
  *
  * Until the companies table, every screen and report took one tree node (`department_id`,
  * which could be a company) and expanded it to everything beneath. Now it is a company
- * and/or a department, read from the two employee columns, in one place:
+ * and/or a department, read from the person's memberships (company_employee, 2026-12-30: one person may
+ * belong to several companies), in one place:
  *
  *   company_id      a company: everyone in it, its departments included
  *   company_id=none people in no company (the tree's "Unassigned")
@@ -50,13 +51,41 @@ final class OrgScope
         return $this->companyId === null && $this->departmentId === null;
     }
 
+    /**
+     * The company whose share a report shows (2026-12-30): the chosen company, or the chosen department's
+     * company; null for everyone or "none". A person at several places then counts only that company's days.
+     */
+    public function reportCompany(): ?int
+    {
+        if (is_int($this->companyId)) {
+            return $this->companyId;
+        }
+        if ($this->departmentId !== null) {
+            $c = Department::query()->whereKey($this->departmentId)->value('company_id');
+
+            return $c === null ? null : (int) $c;
+        }
+
+        return null;
+    }
+
     /** Narrows an employees query. */
     public function apply(Builder $employees): Builder
     {
+        // A company or department means ANY of the person's companies (company_employee, 2026-12-30): someone
+        // working at City One Hotel and The7Hotel is in both lists. "none" is nobody's company at all.
+        $table = $employees->getModel()->getTable();
+
         return $employees
-            ->when($this->companyId === 'none', fn ($q) => $q->whereNull('company_id'))
-            ->when(is_int($this->companyId), fn ($q) => $q->where('company_id', $this->companyId))
-            ->when($this->departmentId !== null, fn ($q) => $q->where('department_id', $this->departmentId));
+            ->when($this->companyId === 'none', fn ($q) => $q->whereNull("{$table}.company_id"))
+            // A membership, or the main company/department on the employee row itself: a row written by a bulk
+            // update (no model events, so no membership yet) is never missed.
+            ->when(is_int($this->companyId), fn ($q) => $q->where(fn ($w) => $w
+                ->whereIn("{$table}.id", fn ($m) => $m->select('employee_id')->from('company_employee')->where('company_id', $this->companyId))
+                ->orWhere("{$table}.company_id", $this->companyId)))
+            ->when($this->departmentId !== null, fn ($q) => $q->where(fn ($w) => $w
+                ->whereIn("{$table}.id", fn ($m) => $m->select('employee_id')->from('company_employee')->where('department_id', $this->departmentId))
+                ->orWhere("{$table}.department_id", $this->departmentId)));
     }
 
     /**

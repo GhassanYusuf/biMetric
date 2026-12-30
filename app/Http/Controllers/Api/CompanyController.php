@@ -44,6 +44,10 @@ class CompanyController extends Controller
         return ApiResponse::success(CompanyResource::collection($companies), 'Companies retrieved.', [
             'unassigned_count' => Employee::query()->whereNull('company_id')->count(),
             'unassigned_current_count' => Employee::query()->whereNull('company_id')->notResignedNow()->count(),
+            // People counted in more than one company (2026-12-30): what the tree's "All" takes off its sum of
+            // company counts, so a person at two places is counted once there.
+            'overlap_count' => $this->overlap(false),
+            'overlap_current_count' => $this->overlap(true),
         ]);
     }
 
@@ -137,5 +141,14 @@ class CompanyController extends Controller
         $company->delete();
 
         return ApiResponse::success(null, 'Company removed.');
+    }
+
+    /** Extra memberships beyond each person's first, among the employees this user can see (2026-12-30). */
+    private function overlap(bool $currentOnly): int
+    {
+        $ids = Employee::query()->when($currentOnly, fn ($q) => $q->notResignedNow())->select('id');
+
+        return (int) \Illuminate\Support\Facades\DB::table('company_employee')->whereIn('employee_id', $ids)
+            ->selectRaw('COUNT(*) - COUNT(DISTINCT employee_id) AS extra')->value('extra');
     }
 }

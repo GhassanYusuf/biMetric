@@ -145,6 +145,9 @@ export default function EmployeeFormModal({
         company_id: initialCompany ?? '',
         // Their department; empty when they sit on the company alone.
         unit_id: employeeDeptId ?? '',
+        // The companies besides the main one, each with a department (2026-12-30: one person at several places).
+        other_companies: (employee?.companies ?? []).filter((c) => !c.is_primary)
+            .map((c) => ({ company_id: Number(c.id), department_id: c.department_id == null ? '' : Number(c.department_id) })),
         employment_type: employee?.employment_type ?? 'full_time',
         resigned_at: employee?.resigned_at ?? '',
         card_number: employee?.card_number && employee.card_number !== CARD_EMPTY_MARKER ? String(employee.card_number) : '',
@@ -530,6 +533,10 @@ export default function EmployeeFormModal({
                     // The server keeps the old free-text `department` in step with them.
                     company_id: Number(form.company_id) || null,
                     department_id: Number(form.unit_id) || null,
+                    // Always sent, so removing a company here removes it (2026-12-30).
+                    other_companies: form.other_companies
+                        .filter((m) => Number(m.company_id) && Number(m.company_id) !== Number(form.company_id))
+                        .map((m) => ({ company_id: Number(m.company_id), department_id: Number(m.department_id) || null })),
                     employment_type: form.employment_type,
                     // Only the update endpoint accepts it; sending it on create
                     // would be a silently ignored field.
@@ -851,6 +858,13 @@ export default function EmployeeFormModal({
                                             createLabel={(q) => `Add department “${q}”`}
                                             allowClear
                                             error={err('department_id')}
+                                        />
+                                        <OtherCompanies
+                                            value={form.other_companies}
+                                            onChange={(next) => setForm((f) => ({ ...f, other_companies: next }))}
+                                            companyOptions={companyOptions.filter((o) => o.value !== companyId)}
+                                            departments={allDepartments}
+                                            errors={errors}
                                         />
                                     </Row>
                                     {/*
@@ -1191,6 +1205,75 @@ function StoredCopies({ slots }) {
 | full-width addresses under the two columns. Below `sm` the label stacks on top —
 | a label beside a 40%-wide input on a phone helps nobody.
 */
+/*
+| "Also works at" (owner, 2026-12-30): the person's other companies, each with its own department. Shown under
+| the main company's department, so the profile's two-column grid keeps its rows. The main company is the one
+| above; its shift and holidays judge days with no punch, and each day with punches is judged by the company
+| where it began.
+*/
+function OtherCompanies({ value, onChange, companyOptions, departments, errors }) {
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    const taken = new Set(value.map((m) => Number(m.company_id)).filter(Boolean));
+    const update = (i, patch) => onChange(value.map((m, j) => (j === i ? { ...m, ...patch } : m)));
+    return (
+        <div className="mt-3 space-y-2">
+            {value.length > 0 && <p className="text-xs font-medium text-slate-600">Also works at</p>}
+            {value.map((m, i) => {
+                const cid = Number(m.company_id) || null;
+                const deptOptions = cid === null ? [] : departments.filter((d) => d.company_id === cid).sort(byName).map((d) => ({ value: d.id, label: d.name }));
+                return (
+                    <div key={i} className="space-y-1.5 rounded-xl border border-slate-200 p-2">
+                        <div className="flex items-start gap-2">
+                            <div className="min-w-0 flex-1">
+                                <Combobox
+                                    id={`employee-other-company-${i}`}
+                                    aria-label="Other company"
+                                    options={companyOptions.filter((o) => o.value === cid || !taken.has(o.value))}
+                                    value={cid}
+                                    onChange={(v) => update(i, { company_id: v ?? '', department_id: '' })}
+                                    placeholder="Company…"
+                                    emptyText="No company matches."
+                                    error={errors[`other_companies.${i}.company_id`]?.[0]}
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => onChange(value.filter((_, j) => j !== i))}
+                                aria-label="Remove this company"
+                                title="Remove this company"
+                                className={`inline-flex h-[42px] w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-700 ${FOCUS}`}
+                            >
+                                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                            </button>
+                        </div>
+                        <Combobox
+                            id={`employee-other-department-${i}`}
+                            aria-label="Department in that company"
+                            options={deptOptions}
+                            value={m.department_id === '' ? null : Number(m.department_id)}
+                            onChange={(v) => update(i, { department_id: v ?? '' })}
+                            disabled={cid === null}
+                            placeholder={cid === null ? 'Company first' : 'Department (optional)…'}
+                            emptyText={deptOptions.length === 0 ? 'No departments.' : 'No department matches.'}
+                            allowClear
+                            error={errors[`other_companies.${i}.department_id`]?.[0]}
+                        />
+                    </div>
+                );
+            })}
+            {companyOptions.some((o) => !taken.has(o.value)) && (
+                <button
+                    type="button"
+                    onClick={() => onChange([...value, { company_id: '', department_id: '' }])}
+                    className={`rounded-lg px-1 text-sm font-medium text-violet-700 hover:text-violet-900 ${FOCUS}`}
+                >
+                    + Also works at another company
+                </button>
+            )}
+        </div>
+    );
+}
+
 function Row({ label, htmlFor, required = false, children }) {
     const Label = htmlFor ? 'label' : 'span';
     return (

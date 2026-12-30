@@ -39,11 +39,16 @@ class CompanyScope implements Scope
         match (true) {
             $model instanceof Company => $builder->whereIn("{$table}.id", $ids),
             // A terminal in no company is hidden from a limited user too: it is nobody's to them.
-            $model instanceof Department, $model instanceof Employee, $model instanceof Device => $builder->whereIn("{$table}.company_id", $ids),
+            $model instanceof Department, $model instanceof Device => $builder->whereIn("{$table}.company_id", $ids),
+            // A person is theirs when ANY of the person's companies is (company_employee, 2026-12-30).
+            $model instanceof Employee => $builder->where(fn ($w) => $w
+                ->whereIn("{$table}.id", fn ($q) => $q->select('employee_id')->from('company_employee')->whereIn('company_id', $ids))
+                ->orWhereIn("{$table}.company_id", $ids)),
             // Their own people's punches, and anyone's punch on one of their terminals (2026-12-01: a guest
             // from another company is shown where he punched, marked with his company).
             $model instanceof AttendanceLog => $builder->where(fn ($w) => $w
-                ->whereIn("{$table}.employee_id", fn ($q) => $q->select('id')->from('employees')->whereIn('company_id', $ids))
+                ->whereIn("{$table}.employee_id", fn ($q) => $q->select('employee_id')->from('company_employee')->whereIn('company_id', $ids)
+                    ->union(\Illuminate\Support\Facades\DB::table('employees')->select('id')->whereIn('company_id', $ids)))
                 ->orWhere(fn ($g) => $g
                     ->whereNotNull("{$table}.employee_id")
                     ->whereIn("{$table}.device_id", fn ($q) => $q->select('id')->from('devices')->whereIn('company_id', $ids)))),

@@ -4,7 +4,7 @@ import { hasNoPunches, NoPunchesBadge, NoPunchHighlightToggle } from './NoPunchH
 import { FOCUS } from '../../shared/theme';
 import { CardCell, FingerprintCell, TerminalsCell, enrollmentsOf, rosterEnrollment } from './enrollmentCells';
 import EmployeeFilters from './EmployeeFilters';
-import { EmploymentBadges, orgOf } from './employeeLabels';
+import { EmploymentBadges, MultiCompanyBadge, orgOf } from './employeeLabels';
 import DepartmentTree from './DepartmentTree';
 import { Link } from 'react-router-dom';
 import { employeeRowActions } from './rowActions';
@@ -27,7 +27,7 @@ import { SelectBox, SelectionBar } from './BulkSelection';
 | card number joined the department badge and both buttons.
 */
 export default function EmployeesMobile({
-    rows, search, onSearch, filters, onFilters, companies, departments, unassignedCount, treeCountKind, departmentsLoaded, devices, filterDevices,
+    rows, search, onSearch, filters, onFilters, companies, departments, unassignedCount, treeOverlap = 0, treeCountKind, departmentsLoaded, devices, filterDevices,
     canCreate, canDelete, canEnroll, canFingerprint, canUpdate, canReadDevice,
     readingDevice, total, loading, pagination, onPage,
     autoPush, savingAutoPush, canManageSettings, onToggleAutoPush,
@@ -183,6 +183,7 @@ export default function EmployeesMobile({
                                             {highlightNoPunches && hasNoPunches(e) && <NoPunchesBadge />}
                                             {inactive && <MBadge dashed>Inactive</MBadge>}
                                             <EmploymentBadges employee={e} />
+                                            <MultiCompanyBadge companies={e.companies} />
                                         </span>
                                         <MIcon d={ICON.chevron} className="h-5 w-5 shrink-0 text-[#77758B]" />
                                     </div>
@@ -227,6 +228,7 @@ export default function EmployeesMobile({
                                 companies={companies}
                                 departments={departments}
                                 unassignedCount={unassignedCount}
+                    overlap={treeOverlap}
                                 countKind={treeCountKind}
                                 loaded={departmentsLoaded}
                                 value={filters?.org ?? ''}

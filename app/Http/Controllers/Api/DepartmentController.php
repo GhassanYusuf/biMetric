@@ -58,6 +58,17 @@ class DepartmentController extends Controller
         // Moved to another company: its people move with it (a department decides the company).
         if ((int) $department->company_id !== $oldCompany) {
             Employee::query()->where('department_id', $department->id)->update(['company_id' => $department->company_id]);
+            // Their memberships move too (company_employee, 2026-12-30). Someone already in the new company keeps
+            // that one membership, now in this department; the old one goes.
+            foreach (\Illuminate\Support\Facades\DB::table('company_employee')->where('department_id', $department->id)->get() as $row) {
+                $there = \Illuminate\Support\Facades\DB::table('company_employee')->where('employee_id', $row->employee_id)->where('company_id', $department->company_id)->where('id', '!=', $row->id)->first();
+                if ($there) {
+                    \Illuminate\Support\Facades\DB::table('company_employee')->where('id', $there->id)->update(['department_id' => $department->id, 'is_primary' => $there->is_primary || $row->is_primary]);
+                    \Illuminate\Support\Facades\DB::table('company_employee')->where('id', $row->id)->delete();
+                } else {
+                    \Illuminate\Support\Facades\DB::table('company_employee')->where('id', $row->id)->update(['company_id' => $department->company_id]);
+                }
+            }
         }
 
         /*
@@ -86,7 +97,8 @@ class DepartmentController extends Controller
          * soft-deleted, so the people would keep pointing at a department no screen
          * lists. Move them first.
          */
-        $people = Employee::query()->where('department_id', $department->id)->count();
+        // Anyone filed under it in any of their companies (company_employee, 2026-12-30).
+        $people = \Illuminate\Support\Facades\DB::table('company_employee')->where('department_id', $department->id)->count();
         if ($people > 0) {
             return ApiResponse::error(
                 sprintf('%s still has %d employee%s. Move them elsewhere first.', $department->name, $people, $people === 1 ? '' : 's'),

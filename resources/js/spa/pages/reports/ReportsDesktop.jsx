@@ -1,3 +1,4 @@
+import { MultiCompanyBadge } from '../employees/employeeLabels';
 import { ActionMenu, Button, Card, DateField, EmptyState, PageHeader, SelectField, Spinner, TableShell, Thead } from '../../shared/ui';
 import { ExportRuns, hours, rangeLabel } from './parts';
 import { OrgOptions } from '../../shared/orgUnits';
@@ -78,7 +79,7 @@ export default function ReportsDesktop({ report, org, filters, onFilter, loading
                     )}
                     {rows.map((row) => (
                         <tr key={row.employee_id} className="transition-colors duration-150 hover:bg-slate-50/70">
-                            <td className="px-5 py-3 font-medium text-slate-900">{row.name}</td>
+                            <td className="px-5 py-3 font-medium text-slate-900">{row.name}<MultiCompanyBadge companies={row.companies} className="ml-2" /></td>
                             <td className="px-5 py-3 font-mono text-xs text-slate-600">{row.employee_code}</td>
                             <td className="px-5 py-3 text-slate-600">{row.department || '—'}</td>
                             <td className="px-5 py-3 text-right tabular-nums text-slate-700">{row.present_days}</td>

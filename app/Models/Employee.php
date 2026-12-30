@@ -105,6 +105,15 @@ class Employee extends Model
      */
     protected static function booted(): void
     {
+        // The main company in company_employee follows employees.company_id / department_id, whatever wrote them
+        // (the form, the integration API, imports, transfers). Extra companies are kept (2026-12-30).
+        static::saved(function (Employee $employee) {
+            if (($employee->wasRecentlyCreated || $employee->wasChanged(['company_id', 'department_id']))
+                && \Illuminate\Support\Facades\Schema::hasTable('company_employee')) {
+                \App\Services\Employees\EmployeeCompanies::mirrorPrimary($employee);
+            }
+        });
+
         static::saving(function (Employee $employee) {
             if (! static::hasEmploymentColumns()) {
                 unset($employee->employment_type, $employee->resigned_at);
@@ -306,6 +315,26 @@ class Employee extends Model
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    /**
+     * Every company this person belongs to, each with its department and whether it is the main one
+     * (company_employee, 2026-12-30). `company()` stays the MAIN company, mirrored on employees.company_id.
+     */
+    public function companies(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Company::class, 'company_employee')
+            ->withPivot(['department_id', 'is_primary'])
+            ->withTimestamps();
+    }
+
+    /** The company ids this person belongs to, main first. */
+    public function companyIds(): array
+    {
+        $rows = \Illuminate\Support\Facades\DB::table('company_employee')->where('employee_id', $this->id)
+            ->orderByDesc('is_primary')->orderBy('id')->pluck('company_id')->map(fn ($c) => (int) $c)->all();
+
+        return $rows !== [] ? $rows : ($this->company_id ? [(int) $this->company_id] : []);
     }
 
     /**

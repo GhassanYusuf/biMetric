@@ -3,6 +3,7 @@ import { ActionMenu, DateField, Pager, SelectField, Skeleton } from '../../share
 import { useEscapeKey } from '../../shared/useEscapeKey';
 import { M_CARD, M_FOCUS, MAvatar, MBadge, MCard, MEmpty, MIconTile, MOverline, MPageHeader, MPrimary, MRoundButton, MSearch, MSecondary, MSoft } from '../../shared/mobile';
 import UnmatchedName from './UnmatchedName';
+import { MultiCompanyBadge } from '../employees/employeeLabels';
 import DepartmentTree from '../employees/DepartmentTree';
 import { formatPunch, groupByDay, verifyLabel } from './parts';
 
@@ -20,7 +21,7 @@ const NO_FILTERS = { employee_id: '', device_id: '', org: '', search: '', from: 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export default function AttendanceMobile({
-    rows, devices, companies, departments, unassignedCount, departmentsLoaded,
+    rows, devices, companies, departments, unassignedCount, treeOverlap = 0, departmentsLoaded,
     filters, onFilter, search, onSearch, loading, pagination, onPage, onSelect, exportItems, onPersonnelIds,
 }) {
     const [filtersOpen, setFiltersOpen] = useState(false);
@@ -133,6 +134,7 @@ export default function AttendanceMobile({
                                 companies={companies}
                                 departments={departments}
                                 unassignedCount={unassignedCount}
+                    overlap={treeOverlap}
                                 loaded={departmentsLoaded}
                                 countKind="current"
                                 allLabel="Everyone"
@@ -192,6 +194,7 @@ function PunchCard({ log, onSelect }) {
                     {log.employee_name || <UnmatchedName log={log} />}
                 </div>
                 {log.guest_company_name && <MBadge tone="info" className="mt-0.5">From {log.guest_company_name}</MBadge>}
+                <MultiCompanyBadge companies={log.employee_companies} className="mt-0.5" />
                 <div className="truncate text-xs text-[#6B6980]">
                     {log.device_name || '—'} · {verifyLabel(log.verify_method)}
                     {log.employee_code && <> · #{log.employee_code}</>}

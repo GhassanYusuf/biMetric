@@ -69,13 +69,21 @@ class MonthlyStatement
         $employees = Employee::query()
             ->when($employeeIds !== null, fn ($q) => $q->whereIn('id', $employeeIds), fn ($q) => $q->where('is_active', true))
             // In any chosen company OR any chosen department (two columns since 2026-11-03).
-            ->when($companyIds !== null || $departmentIds !== null, fn ($q) => $q->where(fn ($w) => $w
+            // Through their memberships (company_employee, 2026-12-30): any of their companies or departments.
+            ->when($companyIds !== null || $departmentIds !== null, fn ($q) => $q->where(fn ($any) => $any
+                ->whereIn('id', fn ($m) => $m->select('employee_id')->from('company_employee')
+                    ->where(fn ($w) => $w
+                        ->when($companyIds !== null, fn ($o) => $o->orWhereIn('company_id', $companyIds))
+                        ->when($departmentIds !== null, fn ($o) => $o->orWhereIn('department_id', $departmentIds))))
                 ->when($companyIds !== null, fn ($o) => $o->orWhereIn('company_id', $companyIds))
                 ->when($departmentIds !== null, fn ($o) => $o->orWhereIn('department_id', $departmentIds))))
             ->orderBy('name')
             ->get();
 
         $batch = SummaryBatch::for($employees, $fromDate, $toDate);
+        $forCompany = $companyIds !== null && count($companyIds) === 1 && $departmentIds === null ? (int) $companyIds[0]
+            : ($companyIds === null && $departmentIds !== null && count($departmentIds) === 1
+                ? (int) (\App\Models\Department::query()->whereKey($departmentIds[0])->value('company_id') ?? 0) ?: null : null);
 
         // The header shift: the one rule set in use, else the default. Each block uses its person's own.
         $inUse = $batch->rulesInUse();
@@ -88,8 +96,9 @@ class MonthlyStatement
             $calendar[] = $date->format('Y-m-d');
         }
 
-        $blocks = $employees->map(function (Employee $employee) use ($from, $to, $batch, $calendar) {
-            $summary = $this->summaries->summary($employee, $from, $to, $batch);
+        $blocks = $employees->map(function (Employee $employee) use ($from, $to, $batch, $calendar, $forCompany) {
+            // One company chosen: only its share of someone at several places (2026-12-30); otherwise their whole month.
+            $summary = $this->summaries->summary($employee, $from, $to, $batch, $forCompany);
             $rules = $batch->rulesFor($employee->id);
             $timetable = $rules->noFixedHours ? '24 hours' : $rules->shiftStart.'-'.$rules->shiftEnd;
             $workDays = array_column($summary['daily'], null, 'date');

@@ -52,7 +52,7 @@ class AttendanceSummaryService
      *                                both callers run identical code.
      * @return array{employee:array,from:string,to:string,daily:array,off_days:array,categories:array,total_punches:int,total_payroll_hours:float}
      */
-    public function summary(Employee $employee, ?string $from = null, ?string $to = null, ?SummaryBatch $batch = null): array
+    public function summary(Employee $employee, ?string $from = null, ?string $to = null, ?SummaryBatch $batch = null, ?int $forCompany = null): array
     {
         $tz = config('attendance.timezone');
 
@@ -60,17 +60,37 @@ class AttendanceSummaryService
 
         $batch ??= SummaryBatch::for([$employee], $fromDate, $toDate);
 
+        /*
+         * A person at several places (owner, 2026-12-30). Each day belongs to the company where its first punch
+         * was (SummaryBatch::dayOwner), is judged by that company's rules, and is counted only in that company's
+         * report; a day with no punch (absent, holiday, waiver) only in the main company's. $forCompany asks for
+         * one company's share; without it (the person's own report) every company's share is put together, so
+         * the person's own totals are the sum of the companies' and no day is counted twice.
+         */
+        $memberships = $batch->membershipsOf($employee->id);
+        if ($memberships !== null && $forCompany === null) {
+            return $this->combine(array_map(
+                fn (int $c) => $this->summary($employee, $from, $to, $batch, $c),
+                $memberships['companies'],
+            ), $employee, $memberships);
+        }
+        $company = $memberships === null ? null : (in_array($forCompany, $memberships['companies'], true) ? $forCompany : $memberships['primary']);
+        $isMain = $memberships === null || $company === $memberships['primary'];
+        $profile = $memberships === null ? null : $batch->profileForCompany($company);
+
         $logs = $batch->logsFor($employee->id);
 
         // Grouped by WORK day: the calendar day for a day shift, and for an overnight one (17:00–02:00)
         // the day its shift began — the 02:00 punch closes the evening before (AttendanceRules::workDayOf).
-        $rules = $batch->rulesFor($employee->id);
+        $rules = $profile['rules'] ?? $batch->rulesFor($employee->id);
+        $workDays = $profile['days'] ?? $batch->daysFor($employee->id);
         $firstDay = $fromDate->format('Y-m-d');
         $lastDay = $toDate->format('Y-m-d');
         // No fixed hours (open 24 hours, 2026-11-26): the work day is found from the punches themselves — a gap
         // of more than 10 hours starts a new one, dated by its first punch — so a night worker's 22:00 in and
         // 06:00 out stay one day.
         $punchesByDay = [];
+        $firstDevice = [];
         $previous = null;
         $sessionDay = null;
         foreach ($logs as $log) {
@@ -86,15 +106,23 @@ class AttendanceSummaryService
             }
             if ($day >= $firstDay && $day <= $lastDay) {
                 $punchesByDay[$day][] = $local;
+                $firstDevice[$day] ??= $log->device_id === null ? null : (int) $log->device_id;
             }
         }
 
         $byDay = [];
+        $otherCompanyDays = [];
         foreach ($punchesByDay as $day => $times) {
+            // Several places: a day that began at another of their companies is that company's, not this one's.
+            if ($memberships !== null && $batch->dayOwner($employee->id, $firstDevice[$day] ?? null) !== $company) {
+                $otherCompanyDays[$day] = true;
+
+                continue;
+            }
             $byDay[$day] = ['first' => $times[0], 'last' => end($times), 'count' => count($times)];
         }
 
-        $shiftLengthHours = $batch->shiftLengthHoursFor($employee->id);
+        $shiftLengthHours = $profile['hours'] ?? $batch->shiftLengthHoursFor($employee->id);
 
         $categories = [
             'early' => 0, 'come_late' => 0, 'leave_on_time' => 0, 'leave_late' => 0,
@@ -109,10 +137,15 @@ class AttendanceSummaryService
          * else the default) — so recomputing them here meant four Carbon::parse()
          * calls per person per day, the largest cost in the payroll report.
          */
-        foreach ($batch->daysFor($employee->id) as $day) {
+        foreach ($workDays as $day) {
             $key = $day['key'];
             $info = $byDay[$key] ?? null;
-            $holiday = $batch->holidayOn($key, $employee->id);
+            // Several places: a day another company owns is not this one's, and a day with no punch is only the
+            // main company's (never absent, or excused, twice).
+            if ($info === null && (($otherCompanyDays[$key] ?? false) || ! $isMain)) {
+                continue;
+            }
+            $holiday = $batch->holidayOn($key, $employee->id, $company);
             $waiver = $batch->waiverOn($employee->id, $key);
 
             $arrival = null;
@@ -184,6 +217,8 @@ class AttendanceSummaryService
                 'arrival' => $arrival,
                 'departure' => $departure,
                 'missed_punch_out' => $info !== null && $info['count'] === 1,
+                // Several places: which company this day belongs to (null for everyone else).
+                'company_id' => $company,
             ];
         }
 
@@ -193,7 +228,7 @@ class AttendanceSummaryService
          * attendance, and a statement that printed only work days would show somebody
          * who came in on their day off as not having come in at all.
          */
-        $workDayKeys = array_flip(array_column($batch->daysFor($employee->id), 'key'));
+        $workDayKeys = array_flip(array_column($workDays, 'key'));
         $offDays = [];
         foreach ($byDay as $key => $info) {
             if (isset($workDayKeys[$key])) {
@@ -222,8 +257,37 @@ class AttendanceSummaryService
             'daily' => $daily,
             'off_days' => $offDays,
             'categories' => $categories,
-            'total_punches' => $logs->count(),
+            'total_punches' => $memberships === null ? $logs->count() : array_sum(array_column($byDay, 'count')),
             'total_payroll_hours' => round($totalPayrollHours, 1),
         ];
+    }
+
+    /**
+     * One person's report over all their companies (2026-12-30): each company's share, put together. A day
+     * appears once (in the company that owns it), so the totals are the sum of the shares.
+     *
+     * @param  list<array<string,mixed>>  $parts
+     */
+    private function combine(array $parts, Employee $employee, array $memberships): array
+    {
+        $first = $parts[0];
+        $daily = array_merge(...array_column($parts, 'daily'));
+        usort($daily, fn ($a, $b) => strcmp($a['date'], $b['date']));
+        $offDays = array_merge(...array_column($parts, 'off_days'));
+        usort($offDays, fn ($a, $b) => strcmp($a['date'], $b['date']));
+        $categories = $first['categories'];
+        foreach (array_slice($parts, 1) as $p) {
+            foreach ($p['categories'] as $k => $v) {
+                $categories[$k] = ($categories[$k] ?? 0) + $v;
+            }
+        }
+
+        return array_merge($first, [
+            'daily' => $daily,
+            'off_days' => $offDays,
+            'categories' => $categories,
+            'total_punches' => array_sum(array_column($parts, 'total_punches')),
+            'total_payroll_hours' => round(array_sum(array_column($parts, 'total_payroll_hours')), 1),
+        ]);
     }
 }

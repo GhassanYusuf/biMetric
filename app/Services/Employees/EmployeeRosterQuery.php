@@ -70,12 +70,8 @@ class EmployeeRosterQuery
             })
             // A company lists everyone in it, its departments included (the row carries
             // company_id). `none` is the tree's "Unassigned" node — a real state, not an id.
-            ->when($request->query('company_id') === 'none', fn ($q) => $q->whereNull('company_id'))
-            ->when(
-                $request->filled('company_id') && $request->query('company_id') !== 'none',
-                fn ($q) => $q->where('company_id', $request->integer('company_id')),
-            )
-            ->when($request->filled('department_id'), fn ($q) => $q->where('department_id', $request->integer('department_id')))
+            // Through OrgScope since 2026-12-30: a company or department means any of the person's companies.
+            ->tap(fn ($q) => \App\Support\OrgScope::from($request->query())->apply($q))
             ->when($request->filled('is_active'), fn ($q) => $q->where('is_active', $request->boolean('is_active')))
             // Resigned (2026-10-12): `1` only them, `0` everyone still employed. Absent =
             // both, so other callers (search, merge) still find a resigned person.

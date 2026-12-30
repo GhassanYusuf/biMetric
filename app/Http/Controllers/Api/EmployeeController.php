@@ -35,7 +35,8 @@ use Promoseven\Biometric\Exception\UnsupportedCommandException;
 class EmployeeController extends Controller
 {
     /** The department and its ancestors, so the resource can name the company. */
-    private const DEPARTMENT = ['company:id,name', 'department:id,name,company_id'];
+    // 'companies': every company the person belongs to, for the multi-company badge and the form (2026-12-30).
+    private const DEPARTMENT = ['company:id,name', 'department:id,name,company_id', 'companies'];
 
     /**
      * The device actions below run INLINE rather than through DeviceCommandBus,
@@ -122,8 +123,9 @@ class EmployeeController extends Controller
         }
 
         $employee = DB::transaction(function () use ($request, $data) {
-            $employee = Employee::create($data);
+            $employee = Employee::create(\Illuminate\Support\Arr::except($data, ['other_companies']));
             $this->syncAccessLevels($request, $employee);
+            $this->syncOtherCompanies($request, $employee);
 
             return $employee;
         });
@@ -171,8 +173,9 @@ class EmployeeController extends Controller
         }
 
         DB::transaction(function () use ($request, $employee, $data) {
-            $employee->update($data);
+            $employee->update(\Illuminate\Support\Arr::except($data, ['other_companies']));
             $this->syncAccessLevels($request, $employee);
+            $this->syncOtherCompanies($request, $employee);
         });
 
         return ApiResponse::success(new EmployeeResource($employee->fresh()->load([...self::DEPARTMENT, 'accessLevels:id', ...self::copyRelations()])), 'Employee updated.');
@@ -192,6 +195,24 @@ class EmployeeController extends Controller
         $ready ??= Schema::hasColumn('biometric_templates', 'template_sha1');
 
         return $ready ? ['biometricTemplates:id,employee_id,finger_slot,template_sha1'] : [];
+    }
+
+    /**
+     * The companies besides the main one (owner, 2026-12-30: one person at several places). Only when the form
+     * sends `other_companies`: the main company stays company_id / department_id, and every membership is
+     * rewritten (EmployeeCompanies::sync). An older client that does not send it leaves the extra companies alone.
+     */
+    private function syncOtherCompanies(Request $request, Employee $employee): void
+    {
+        if (! $request->has('other_companies')) {
+            return;
+        }
+        $main = $employee->company_id ? [['company_id' => (int) $employee->company_id, 'department_id' => $employee->department_id]] : [];
+        $others = collect($request->input('other_companies', []))
+            ->filter(fn ($m) => ! empty($m['company_id']) && (int) $m['company_id'] !== (int) $employee->company_id)
+            ->map(fn ($m) => ['company_id' => (int) $m['company_id'], 'department_id' => $m['department_id'] ?? null])
+            ->values()->all();
+        \App\Services\Employees\EmployeeCompanies::sync($employee, [...$main, ...$others], $employee->company_id ? (int) $employee->company_id : null);
     }
 
     /**

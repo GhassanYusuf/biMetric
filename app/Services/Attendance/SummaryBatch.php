@@ -59,6 +59,10 @@ final class SummaryBatch
         private readonly array $waiversByEmployee,
         private readonly array $profiles,
         private readonly array $employees,
+        // Several companies (company_employee, 2026-12-30): employee id => ['companies' => [ids], 'primary' => id],
+        // only for people with more than one; and device id => its company, to say where a day began.
+        private readonly array $memberships = [],
+        private readonly array $deviceCompany = [],
     ) {}
 
     /**
@@ -96,7 +100,7 @@ final class SummaryBatch
             ->whereIn('employee_id', $ids)
             ->whereBetween('punched_at', [$fromDate->copy()->setTimezone('UTC'), $logsTo->copy()->setTimezone('UTC')])
             ->orderBy('punched_at')
-            ->get(['employee_id', 'punched_at'])
+            ->get(['employee_id', 'punched_at', 'device_id'])
             ->groupBy('employee_id')
             ->all();
 
@@ -116,8 +120,23 @@ final class SummaryBatch
             ->map(fn (Collection $rows) => $rows->keyBy(fn (AttendanceWaiver $w) => $w->date->format('Y-m-d')))
             ->all();
 
+        // People at several places (2026-12-30): their memberships, so each day can be judged by its own company.
+        $memberships = [];
+        if ($ids !== [] && \Illuminate\Support\Facades\Schema::hasTable('company_employee')) {
+            foreach (\Illuminate\Support\Facades\DB::table('company_employee')->whereIn('employee_id', $ids)->orderByDesc('is_primary')->orderBy('id')
+                ->get(['employee_id', 'company_id', 'is_primary'])->groupBy('employee_id') as $eid => $rows) {
+                if ($rows->count() > 1) {
+                    $memberships[(int) $eid] = [
+                        'companies' => $rows->pluck('company_id')->map(fn ($c) => (int) $c)->all(),
+                        'primary' => (int) ($rows->firstWhere('is_primary', true)->company_id ?? $rows->first()->company_id),
+                    ];
+                }
+            }
+        }
+
         // One rule set per company that has its own; everyone else is judged by the default.
-        $companyIds = $employees->pluck('company_id')->filter()->map(fn ($c) => (int) $c)->unique()->values()->all();
+        $companyIds = $employees->pluck('company_id')->filter()->map(fn ($c) => (int) $c)
+            ->merge(collect($memberships)->pluck('companies')->flatten())->unique()->values()->all();
         $own = $companyIds === [] ? collect() : CompanyAttendanceRule::query()->whereIn('company_id', $companyIds)->get()->keyBy('company_id');
 
         $profile = function (AttendanceRules $rules) use ($fromDate, $toDate): array {
@@ -139,7 +158,10 @@ final class SummaryBatch
             ];
         }
 
-        return new self($logsByEmployee, $holidays, $waiversByEmployee, $profiles, $map);
+        $deviceCompany = $memberships === [] ? [] : \Illuminate\Support\Facades\DB::table('devices')->whereNotNull('company_id')
+            ->pluck('company_id', 'id')->map(fn ($c) => (int) $c)->all();
+
+        return new self($logsByEmployee, $holidays, $waiversByEmployee, $profiles, $map, $memberships, $deviceCompany);
     }
 
     /**
@@ -266,6 +288,33 @@ final class SummaryBatch
         return $lines;
     }
 
+    /** The companies of a person at several places, main first; null for everyone else (2026-12-30). */
+    public function membershipsOf(int $employeeId): ?array
+    {
+        return $this->memberships[$employeeId] ?? null;
+    }
+
+    /** The rules, work days and shift length a company judges by: its own, else the default. */
+    public function profileForCompany(?int $companyId): array
+    {
+        return $this->profiles[$companyId !== null && isset($this->profiles['company:'.$companyId]) ? 'company:'.$companyId : 'default'];
+    }
+
+    /**
+     * The company a day of a multi-company person belongs to: where the day's first punch was, when that is one
+     * of their companies; otherwise their main company (owner, 2026-12-30).
+     */
+    public function dayOwner(int $employeeId, ?int $firstDeviceId): ?int
+    {
+        $m = $this->memberships[$employeeId] ?? null;
+        if ($m === null) {
+            return $this->employees[$employeeId]['company'] ?? null;
+        }
+        $at = $firstDeviceId !== null ? ($this->deviceCompany[$firstDeviceId] ?? null) : null;
+
+        return $at !== null && in_array($at, $m['companies'], true) ? $at : $m['primary'];
+    }
+
     /** @return Collection<int, AttendanceLog> */
     public function logsFor(int $employeeId): Collection
     {
@@ -278,9 +327,9 @@ final class SummaryBatch
      * The holiday this employee has on $day: one for every company, or one ticked
      * for their company. Someone in no company has only the every-company ones.
      */
-    public function holidayOn(string $day, int $employeeId): ?Holiday
+    public function holidayOn(string $day, int $employeeId, ?int $forCompany = null): ?Holiday
     {
-        $company = $this->employees[$employeeId]['company'] ?? null;
+        $company = $forCompany ?? ($this->employees[$employeeId]['company'] ?? null);
 
         return $this->holidays->get($day)?->first(fn (Holiday $h) => $h->appliesToCompany($company));
     }

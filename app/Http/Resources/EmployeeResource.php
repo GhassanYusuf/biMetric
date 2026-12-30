@@ -34,6 +34,14 @@ class EmployeeResource extends JsonResource
             // attribute before the relation, so the magic accessor would hand the
             // resource a string. Read the loaded relation object directly instead.
             'department_name' => $this->whenLoaded('department', fn () => $this->getRelation('department')?->name),
+            // Every company the person belongs to (2026-12-30), main first; more than one = the multi-company badge.
+            'companies' => $this->whenLoaded('companies', fn () => $this->getRelation('companies')
+                ->sortByDesc(fn ($c) => (int) $c->pivot->is_primary)->values()
+                ->map(fn ($c) => [
+                    'id' => (int) $c->id, 'name' => $c->name,
+                    'department_id' => $c->pivot->department_id === null ? null : (int) $c->pivot->department_id,
+                    'is_primary' => (bool) $c->pivot->is_primary,
+                ])->all()),
             'photo_url' => $this->photo_url,
             'is_active' => (bool) $this->is_active,
             'card_number' => $this->card_number,

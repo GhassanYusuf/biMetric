@@ -319,6 +319,23 @@ per terminal. `GET /employees/{id}/propagate/{batch}` → `{done:false, pending,
 `{done:true, written, skipped, failed}` plus the sentence. The screen asks every 2 s. Without `queue` the old
 synchronous push still runs: keep it for scripts only, because Cloudflare cuts any request at 100 s.
 
+## One employee, several companies (2026-12-30)
+
+`company_employee` holds every company a person belongs to, a department in each, and one `is_primary`.
+`employees.company_id` / `department_id` always mirror the primary row (`Employee` saved hook,
+`EmployeeCompanies`), so the integration API and anything reading "the company" sees the main one.
+
+- **Filters and visibility** (`OrgScope`, the employee and punch lists, `CompanyScope`): a company or
+  department means any membership, or the main column.
+- **Attendance** (`SummaryBatch::dayOwner`, `AttendanceSummaryService::summary($…, $forCompany)`): a day
+  belongs to the company of the terminal of its first punch, when that is one of the person's companies,
+  otherwise the main one. The day is judged by that company's rules, from first punch to last punch wherever
+  they were. Days with no punch belong to the main company only. Company reports pass
+  `OrgScope::reportCompany()`; the person's own report combines all the shares.
+- **The form** sends `other_companies: [{company_id, department_id}]`, always the full list. A save without
+  the key leaves the extra companies alone.
+- **Merge:** the merged records' companies become extra companies of the kept one.
+
 ## Checklist for a new device operation
 
 1. Add a `DeviceCommand::*` constant.

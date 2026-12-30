@@ -1,3 +1,4 @@
+import { MultiCompanyBadge } from '../employees/employeeLabels';
 import { useState } from 'react';
 import { ActionMenu, DateField, SelectField } from '../../shared/ui';
 import { useEscapeKey } from '../../shared/useEscapeKey';
@@ -137,7 +138,7 @@ export default function ReportsMobile({ report, org, filters, onFilter, loading,
                             <div key={row.employee_id} className="px-4 py-3">
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0">
-                                        <div className="truncate text-[15px] font-semibold">{row.name}</div>
+                                        <div className="truncate text-[15px] font-semibold">{row.name}<MultiCompanyBadge companies={row.companies} className="ml-2" /></div>
                                         <div className="truncate text-xs text-[#6B6980]">#{row.employee_code}{row.department ? ` · ${row.department}` : ''}</div>
                                     </div>
                                     <div className="shrink-0 text-right text-[15px] font-bold tabular-nums">{hours(row.total_payroll_hours)}</div>
