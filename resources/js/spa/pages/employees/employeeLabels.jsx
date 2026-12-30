@@ -11,6 +11,18 @@ import { Badge } from '../../shared/ui';
  * they sit on the company alone. Falls back to the old free-text column for someone
  * in no company.
  */
+/**
+ * Every company and its department, main first (2026-12-30): one entry for most people, several for someone
+ * at several places. Falls back to orgOf() when the list did not come with the person.
+ */
+export function placesOf(e) {
+    if (Array.isArray(e.companies) && e.companies.length > 1) {
+        return e.companies.map((c) => ({ company: c.name, department: c.department_name ?? null, main: !!c.is_primary }));
+    }
+    const o = orgOf(e);
+    return [{ company: o.company, department: o.department, main: true }];
+}
+
 export function orgOf(e) {
     if (e.company) {
         return { company: e.company.name, department: e.department_id != null ? (e.department_name ?? null) : null };

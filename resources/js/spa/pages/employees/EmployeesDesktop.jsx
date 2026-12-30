@@ -7,7 +7,7 @@ import EmployeeFilters from './EmployeeFilters';
 import DepartmentTree from './DepartmentTree';
 import { Link } from 'react-router-dom';
 import { employeeRowActions } from './rowActions';
-import { EmploymentBadges, MultiCompanyBadge, orgOf } from './employeeLabels';
+import { EmploymentBadges, MultiCompanyBadge, orgOf, placesOf } from './employeeLabels';
 import { useRef, useState } from 'react';
 import { SelectBox, SelectionBar } from './BulkSelection';
 
@@ -264,8 +264,17 @@ export default function EmployeesDesktop({
                             <td className={CELL}>
                                 <DeviceUserIdCell employee={e} />
                             </td>
-                            <td className={`${CELL} text-slate-600`}>{orgOf(e).company || '—'}</td>
-                            <td className={`${CELL} text-slate-600`}>{orgOf(e).department || '—'}</td>
+                            {/* Every company, main first, each beside its department (2026-12-30). */}
+                            <td className={`${CELL} text-slate-600`}>
+                                {placesOf(e).map((p, k) => (
+                                    <div key={k} className={k > 0 ? 'mt-1' : ''}>{p.company || '—'}</div>
+                                ))}
+                            </td>
+                            <td className={`${CELL} text-slate-600`}>
+                                {placesOf(e).map((p, k) => (
+                                    <div key={k} className={k > 0 ? 'mt-1' : ''}>{p.department || '—'}</div>
+                                ))}
+                            </td>
                             <td className={`hidden max-w-[14rem] truncate ${CELL} text-slate-600 wide:table-cell`} title={e.job_title || undefined}>{e.job_title || '—'}</td>
                             <td className={CELL}>
                                 <FingerprintCell employee={e} />

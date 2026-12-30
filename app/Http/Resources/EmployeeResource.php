@@ -40,6 +40,8 @@ class EmployeeResource extends JsonResource
                 ->map(fn ($c) => [
                     'id' => (int) $c->id, 'name' => $c->name,
                     'department_id' => $c->pivot->department_id === null ? null : (int) $c->pivot->department_id,
+                    // For the Company / Department columns of a person at several places (2026-12-30).
+                    'department_name' => $c->pivot->department_id === null ? null : self::departmentName((int) $c->pivot->department_id),
                     'is_primary' => (bool) $c->pivot->is_primary,
                 ])->all()),
             'photo_url' => $this->photo_url,
@@ -132,5 +134,14 @@ class EmployeeResource extends JsonResource
             'attendance_logs_count' => $this->whenCounted('attendanceLogs'),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
+    }
+
+    /** Department names, read once per request for all rows (only people at several places ask). */
+    private static function departmentName(int $id): ?string
+    {
+        static $names = null;
+        $names ??= \App\Models\Department::query()->pluck('name', 'id')->all();
+
+        return $names[$id] ?? null;
     }
 }

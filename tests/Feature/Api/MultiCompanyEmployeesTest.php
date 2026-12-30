@@ -102,6 +102,7 @@ class MultiCompanyEmployeesTest extends TestCase
         $this->assertSame(['The7Hotel', 'City One Hotel'], array_column($row['companies'], 'name'), 'main company first');
         $this->assertTrue($row['companies'][0]['is_primary']);
         $this->assertSame($this->kitchen->id, $row['companies'][1]['department_id']);
+        $this->assertSame('Kitchen', $row['companies'][1]['department_name'], 'for the Department column');
     }
 
     public function test_the_form_saves_and_removes_other_companies_and_checks_each_department(): void

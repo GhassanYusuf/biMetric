@@ -4,7 +4,7 @@ import { hasNoPunches, NoPunchesBadge, NoPunchHighlightToggle } from './NoPunchH
 import { FOCUS } from '../../shared/theme';
 import { CardCell, FingerprintCell, TerminalsCell, enrollmentsOf, rosterEnrollment } from './enrollmentCells';
 import EmployeeFilters from './EmployeeFilters';
-import { EmploymentBadges, MultiCompanyBadge, orgOf } from './employeeLabels';
+import { EmploymentBadges, MultiCompanyBadge, orgOf, placesOf } from './employeeLabels';
 import DepartmentTree from './DepartmentTree';
 import { Link } from 'react-router-dom';
 import { employeeRowActions } from './rowActions';
@@ -167,7 +167,11 @@ export default function EmployeesMobile({
                                         <span className={`min-w-0 flex-1 ${inactive ? 'opacity-60' : ''}`}>
                                             <span className="block truncate text-[15px] font-semibold text-[#17152B]">{fullName(e)}</span>
                                             <span className="block truncate text-xs text-[#6B6980]">
-                                                {[org.department || org.company, `#${e.employee_code}`].filter(Boolean).join(' · ')}
+                                                {[
+                                                    // Every company for someone at several places (2026-12-30), else department or company.
+                                                    placesOf(e).length > 1 ? placesOf(e).map((p) => p.company).join(', ') : (org.department || org.company),
+                                                    `#${e.employee_code}`,
+                                                ].filter(Boolean).join(' · ')}
                                                 {highlightNoPunches && hasNoPunches(e) ? '' : ` · ${(e.attendance_logs_count ?? 0).toLocaleString()} punches`}
                                             </span>
                                             {/* Enrolment and terminals, as the old card showed them, when there is any. */}
