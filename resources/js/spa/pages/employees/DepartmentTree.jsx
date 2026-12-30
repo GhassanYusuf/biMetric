@@ -119,7 +119,7 @@ function CompanyNode({ company, value, open, onToggle, onChange, counts, countOf
 
 export default function DepartmentTree({
     companies, departments, unassignedCount = 0, loaded = true,
-    value = '', onChange, variant = 'panel', counts = true, allLabel = 'All employees',
+    value = '', onChange, variant = 'panel', counts = true, allLabel = 'All employees', overlap = 0,
     // Which people the numbers count, matching the list's Status filter (2026-11-03: the
     // tree said 117 beside PROMOSEVEN while the list, which hides the resigned, said 111):
     // 'all', 'current' (everyone but the resigned) or 'resigned'. `unassignedCount` is
@@ -155,7 +155,8 @@ export default function DepartmentTree({
         setMobileOpen(false);
     }
 
-    const total = org.reduce((sum, c) => sum + countOf(c), 0) + unassignedCount;
+    // Someone at two companies is in both company counts; `overlap` takes the extra off so "All" counts people.
+    const total = org.reduce((sum, c) => sum + countOf(c), 0) + unassignedCount - overlap;
     const selectedDepartment = value.startsWith('d:')
         ? selectedCompany?.departments.find((d) => departmentKey(d.id) === value)
         : null;

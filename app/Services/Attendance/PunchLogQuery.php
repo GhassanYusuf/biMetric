@@ -111,6 +111,8 @@ final class PunchLogQuery
         return [
             'employee' => fn ($q) => $q->withoutGlobalScope(CompanyScope::class)->select([...$employeeColumns, 'company_id']),
             'employee.company' => fn ($q) => $q->withoutGlobalScope(CompanyScope::class)->select(['id', 'name']),
+            // Every company the person belongs to (2026-12-30): a terminal of any of them is home, not a visit.
+            'employee.companies' => fn ($q) => $q->withoutGlobalScope(CompanyScope::class)->select(['companies.id', 'companies.name']),
             'device:id,name,company_id',
         ];
     }
@@ -132,8 +134,10 @@ final class PunchLogQuery
 
         $home = $employee->company_id === null ? null : (int) $employee->company_id;
         $where = is_numeric($viewCompanyId) ? (int) $viewCompanyId : ($log->device?->company_id === null ? null : (int) $log->device->company_id);
+        // All of the person's companies (2026-12-30): someone at City One Hotel and The7Hotel is at home in both.
+        $mine = $employee->relationLoaded('companies') ? $employee->companies->pluck('id')->map(fn ($c) => (int) $c)->all() : [];
 
-        if ($where === null || $home === $where) {
+        if ($where === null || $home === $where || in_array($where, $mine, true)) {
             return null;
         }
 

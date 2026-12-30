@@ -7,7 +7,7 @@ import EmployeeFilters from './EmployeeFilters';
 import DepartmentTree from './DepartmentTree';
 import { Link } from 'react-router-dom';
 import { employeeRowActions } from './rowActions';
-import { EmploymentBadges, orgOf } from './employeeLabels';
+import { EmploymentBadges, MultiCompanyBadge, orgOf } from './employeeLabels';
 import { useRef, useState } from 'react';
 import { SelectBox, SelectionBar } from './BulkSelection';
 
@@ -17,7 +17,7 @@ import { SelectBox, SelectionBar } from './BulkSelection';
 const HEAD = 'px-3 py-3 wide:px-5';
 const CELL = 'px-3 py-3 wide:px-5 wide:py-3.5';
 export default function EmployeesDesktop({
-    rows, search, onSearch, filters, onFilters, companies, departments, unassignedCount, treeCountKind, departmentsLoaded, devices, filterDevices,
+    rows, search, onSearch, filters, onFilters, companies, departments, unassignedCount, treeOverlap = 0, treeCountKind, departmentsLoaded, devices, filterDevices,
     canCreate, canDelete, canEnroll, canFingerprint, canUpdate, canReadDevice,
     readingDevice, total, loading, pagination, onPage,
     autoPush, savingAutoPush, canManageSettings, onToggleAutoPush,
@@ -107,6 +107,7 @@ export default function EmployeesDesktop({
                     companies={companies}
                     departments={departments}
                     unassignedCount={unassignedCount}
+                    overlap={treeOverlap}
                     countKind={treeCountKind}
                     loaded={departmentsLoaded}
                     value={filters?.org ?? ''}
@@ -255,6 +256,7 @@ export default function EmployeesDesktop({
                                     <span>
                                         <span className="font-medium text-slate-900">{[e.name, e.last_name].filter(Boolean).join(' ')}</span>
                                         <EmploymentBadges employee={e} className="ml-2" />
+                                        <MultiCompanyBadge companies={e.companies} className="ml-2" />
                                     </span>
                                 </div>
                             </td>

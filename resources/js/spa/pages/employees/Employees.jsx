@@ -102,6 +102,7 @@ export default function Employees() {
     const [departments, setDepartments] = useState([]);
     const [unassignedCount, setUnassignedCount] = useState(0);
     const [unassignedCurrentCount, setUnassignedCurrentCount] = useState(0);
+    const [overlap, setOverlap] = useState({ all: 0, current: 0 });
     const [departmentsLoaded, setDepartmentsLoaded] = useState(false);
     const [formOpen, setFormOpen] = useState(false);
     const [enrolling, setEnrolling] = useState(null); // employee being enrolled
@@ -214,6 +215,7 @@ export default function Employees() {
                 setDepartments(org.departments);
                 setUnassignedCount(org.unassignedCount);
                 setUnassignedCurrentCount(org.unassignedCurrentCount);
+                setOverlap({ all: org.overlapCount, current: org.overlapCurrentCount });
             })
             .finally(() => setDepartmentsLoaded(true));
     }, []);
@@ -915,6 +917,7 @@ export default function Employees() {
         // The tree counts the people the Status filter lists (2026-11-03): everyone for
         // "All", the resigned for "Resigned", otherwise everyone but the resigned.
         treeCountKind: filters?.status === 'all' ? 'all' : filters?.status === 'resigned' ? 'resigned' : 'current',
+        treeOverlap: filters?.status === 'all' ? overlap.all : filters?.status === 'resigned' ? overlap.all - overlap.current : overlap.current,
         unassignedCount: filters?.status === 'all' ? unassignedCount
             : filters?.status === 'resigned' ? unassignedCount - unassignedCurrentCount
                 : unassignedCurrentCount,

@@ -61,3 +61,19 @@ export function EmploymentBadges({ employee, className = '' }) {
         </span>
     );
 }
+
+/**
+ * Works at several places (owner, 2026-12-30): "2 places", the companies on hover and to screen readers.
+ * `companies` is a list of names or of {name}; nothing is drawn for one company or none.
+ */
+export function MultiCompanyBadge({ companies, className = '' }) {
+    const names = (companies ?? []).map((c) => (typeof c === 'string' ? c : c?.name)).filter(Boolean);
+    if (names.length < 2) return null;
+    const list = names.join(', ');
+    return (
+        <Badge tone="violet" className={`align-middle ${className}`} title={`Works at ${list}`}>
+            <span aria-hidden="true">{names.length} places</span>
+            <span className="sr-only">Works at {names.length} places: {list}</span>
+        </Badge>
+    );
+}

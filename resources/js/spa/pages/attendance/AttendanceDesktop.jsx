@@ -1,6 +1,7 @@
 import { FOCUS } from '../../shared/theme';
 import { ActionMenu, Avatar, Badge, Button, Card, DateField, EmptyState, PageHeader, Pager, SelectField, Spinner, TableShell, TextField, Thead } from '../../shared/ui';
 import UnmatchedName from './UnmatchedName';
+import { MultiCompanyBadge } from '../employees/employeeLabels';
 import DepartmentTree from '../employees/DepartmentTree';
 import { formatPunch, verifyLabel } from './parts';
 
@@ -15,7 +16,7 @@ const CELL = 'px-3 py-3 wide:px-5';
 
 // Desktop attendance: filter bar + wide punch table + pager.
 export default function AttendanceDesktop({
-    rows, devices, companies, departments, unassignedCount, departmentsLoaded,
+    rows, devices, companies, departments, unassignedCount, treeOverlap = 0, departmentsLoaded,
     filters, onFilter, search, onSearch, loading, pagination, onPage, onSelect, exportItems, onPersonnelIds,
 }) {
     function set(key, value) {
@@ -52,6 +53,7 @@ export default function AttendanceDesktop({
                     companies={companies}
                     departments={departments}
                     unassignedCount={unassignedCount}
+                    overlap={treeOverlap}
                     loaded={departmentsLoaded}
                     countKind="current"
                     allLabel="Everyone"
@@ -145,6 +147,7 @@ export default function AttendanceDesktop({
                                         <span className="min-w-0">
                                             {log.employee_name || <UnmatchedName log={log} />}
                                             {/* Punched on another company's terminal (owner, 2026-12-01). */}
+                                            <MultiCompanyBadge companies={log.employee_companies} className="ml-2" />
                                             {log.guest_company_name && (
                                                 <Badge tone="blue" className="ml-2 align-middle" title={`${log.employee_name} belongs to ${log.guest_company_name}; this punch was on ${log.device_name}.`}>
                                                     From {log.guest_company_name}

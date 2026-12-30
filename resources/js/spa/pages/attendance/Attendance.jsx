@@ -43,6 +43,7 @@ export default function Attendance() {
     const [companies, setCompanies] = useState([]);
     const [departments, setDepartments] = useState([]);
     const [unassignedCount, setUnassignedCount] = useState(0);
+    const [treeOverlap, setTreeOverlap] = useState(0);
     const [departmentsLoaded, setDepartmentsLoaded] = useState(false);
     // The punch whose employee is open. Held as the whole row, not an id: the
     // dialog leads with the punch that was clicked, and a live refresh can
@@ -83,6 +84,7 @@ export default function Attendance() {
                 setDepartments(org.departments);
                 // Current staff, as the Employees tab counts them (owner, 2026-11-05).
                 setUnassignedCount(org.unassignedCurrentCount);
+                setTreeOverlap(org.overlapCurrentCount);
             })
             .finally(() => setDepartmentsLoaded(true));
     }, []);
@@ -160,6 +162,7 @@ export default function Attendance() {
         companies,
         departments,
         unassignedCount,
+        treeOverlap,
         departmentsLoaded,
         filters,
         onFilter: applyFilters,

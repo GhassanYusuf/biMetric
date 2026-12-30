@@ -38,6 +38,11 @@ class AttendanceLogResource extends JsonResource
                 $this->relationLoaded('employee') && $this->relationLoaded('device'),
                 fn () => \App\Services\Attendance\PunchLogQuery::guestCompanyName($this->resource, $request->input('company_id')),
             ),
+            // Works at several places (2026-12-30): every company's name, only when more than one.
+            'employee_companies' => $this->when(
+                $this->relationLoaded('employee') && $this->employee?->relationLoaded('companies') && $this->employee->companies->count() > 1,
+                fn () => $this->employee->companies->sortByDesc(fn ($c) => (int) $c->pivot->is_primary)->pluck('name')->values()->all(),
+            ),
             // Whether this user may open the person (a limited user sees a visitor's punch, not their file).
             'employee_visible' => $this->when($this->relationLoaded('employee'), fn () => $this->employee !== null
                 && (($ids = \App\Support\CompanyAccess::ids()) === null || in_array((int) $this->employee->company_id, $ids, true))),

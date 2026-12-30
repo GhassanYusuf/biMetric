@@ -29,6 +29,10 @@ trait CompanyDepartmentRules
             // A department alone also does: it belongs to one company, which the employee then takes.
             'company_id' => [$this->companyRequired() ? 'required_without:department_id' : 'nullable', 'nullable', 'integer', Rule::exists('companies', 'id')->where('tenant_id', $tenant)->whereNull('deleted_at')],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('tenant_id', $tenant)->whereNull('deleted_at')],
+            // The person's OTHER companies, each with a department (2026-12-30). The main one is company_id above.
+            'other_companies' => ['sometimes', 'array', 'max:20'],
+            'other_companies.*.company_id' => ['required', 'integer', 'distinct', Rule::exists('companies', 'id')->where('tenant_id', $tenant)->whereNull('deleted_at')],
+            'other_companies.*.department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('tenant_id', $tenant)->whereNull('deleted_at')],
         ];
     }
 
@@ -48,6 +52,18 @@ trait CompanyDepartmentRules
             if ($department !== null && (int) $department->company_id !== $this->integer('company_id')) {
                 $asked = Company::query()->whereKey($this->integer('company_id'))->value('name');
                 $v->errors()->add('department_id', "{$department->name} belongs to {$department->company?->name}, not {$asked}.");
+            }
+        });
+        // Each other company's department must be in that company.
+        $validator->after(function (Validator $v) {
+            foreach ((array) $this->input('other_companies', []) as $i => $m) {
+                if (empty($m['department_id']) || empty($m['company_id'])) {
+                    continue;
+                }
+                $department = Department::query()->with('company:id,name')->find((int) $m['department_id']);
+                if ($department !== null && (int) $department->company_id !== (int) $m['company_id']) {
+                    $v->errors()->add("other_companies.{$i}.department_id", "{$department->name} belongs to {$department->company?->name}.");
+                }
             }
         });
     }

@@ -52,6 +52,9 @@ export async function fetchOrg() {
         unassignedCount: Number(companies?.meta?.unassigned_count ?? 0),
         // Without the resigned, as the employee list counts by default (2026-11-03).
         unassignedCurrentCount: Number(companies?.meta?.unassigned_current_count ?? companies?.meta?.unassigned_count ?? 0),
+        // People in more than one company (2026-12-30), so "All" counts them once.
+        overlapCount: Number(companies?.meta?.overlap_count ?? 0),
+        overlapCurrentCount: Number(companies?.meta?.overlap_current_count ?? 0),
     };
 }
 

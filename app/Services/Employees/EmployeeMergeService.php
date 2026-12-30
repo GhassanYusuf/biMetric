@@ -174,6 +174,7 @@ class EmployeeMergeService
             // in the audit entry below.
             $superseded = $this->settleOneOfEach($keeper->id, $mergeIds);
             $rows['fingerprints_superseded'] = count($superseded['fingerprints']);
+            $rows['companies_added'] = $this->foldMemberships($keeper->id, $mergeIds);
             $rows['waivers_superseded'] = count($superseded['waivers']);
 
             foreach (self::OWNED_BY_EMPLOYEE as $table) {
@@ -222,6 +223,35 @@ class EmployeeMergeService
         });
 
         return ['keep' => $keeper->id, 'merged' => count($mergeIds), 'rows' => $rows];
+    }
+
+    /**
+     * The merged records' companies become the keeper's (company_employee, 2026-12-30), as extra companies: the
+     * keeper's main company stays main. A company the keeper already has keeps the keeper's membership, taking
+     * the merged one's department only when the keeper has none there. Returns how many companies were added.
+     *
+     * @param  list<int>  $mergeIds
+     */
+    private function foldMemberships(int $keepId, array $mergeIds): int
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('company_employee')) {
+            return 0;
+        }
+        $added = 0;
+        foreach (DB::table('company_employee')->whereIn('employee_id', $mergeIds)->get() as $row) {
+            $mine = DB::table('company_employee')->where('employee_id', $keepId)->where('company_id', $row->company_id)->first();
+            if ($mine) {
+                if ($mine->department_id === null && $row->department_id !== null) {
+                    DB::table('company_employee')->where('id', $mine->id)->update(['department_id' => $row->department_id, 'updated_at' => now()]);
+                }
+                DB::table('company_employee')->where('id', $row->id)->delete();
+            } else {
+                DB::table('company_employee')->where('id', $row->id)->update(['employee_id' => $keepId, 'is_primary' => false, 'updated_at' => now()]);
+                $added++;
+            }
+        }
+
+        return $added;
     }
 
     /**

@@ -38,6 +38,7 @@ class PayrollReport
         $to = $toDate->format('Y-m-d');
 
         $employees = ($scope ?? new OrgScope)->apply(Employee::query())
+            ->with('companies')
             ->where('is_active', true)
             ->orderBy('name')
             ->get();
@@ -64,6 +65,8 @@ class PayrollReport
                 'name' => $employee->name,
                 'employee_code' => $employee->employee_code,
                 'department' => $employee->department,
+                // Works at several places (2026-12-30): every company's name, for the badge; empty for one company.
+                'companies' => $employee->companies->count() > 1 ? $employee->companies->sortByDesc(fn ($c) => (int) $c->pivot->is_primary)->pluck('name')->values()->all() : [],
                 'total_payroll_hours' => $summary['total_payroll_hours'],
                 'total_punches' => $summary['total_punches'],
                 'present_days' => $summary['categories']['early'] + $summary['categories']['come_late'],
