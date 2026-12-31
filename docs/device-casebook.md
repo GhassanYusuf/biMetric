@@ -1,6 +1,6 @@
 # Device casebook
 
-**Last updated: 2026-12-28**
+**Last updated: 2026-12-31**
 
 The history of every problem met between this software and the terminals — what was
 seen, what was done about it, what the cause turned out to be, how it was fixed and
@@ -71,6 +71,7 @@ Template:
 
 | ID | Date | Devices | Title | Status |
 |---|---|---|---|---|
+| DC-058 | 2026-12-31 | City One Hotel (F18, internet) | Bulk give access: 8 of 13 pushes failed 'attempted too many times' without starting; one command per person queued them behind the device lock. Now one command per terminal works through the list | OPEN |
 | DC-057 | 2026-12-28 | City One Hotel; all terminals at risk | 'Unknown device command propagate_employee': the staging container's queue worker, on old code, was taking jobs from the production database | FIXED |
 | DC-056 | 2026-12-28 | City One Hotel (F18, internet) | Moving a user ID to the CPR shows 'Request failed (524)', yet the move succeeds: the save outlives Cloudflare's 100 s; now queued | FIXED |
 | DC-055 | 2026-12-15 | IT ROOM (F18, 192.168.7.62) | Test User's card punch matched to nobody: the terminal held him as 981122445, the system as 100 | FIXED |
@@ -132,6 +133,31 @@ Template:
 ---
 
 ## Entries
+
+### DC-058 — Bulk give access: 8 of 13 City One pushes lost "attempted too many times"
+
+- **Date:** 2026-12-31
+- **Devices:** City One Hotel (#32, F18, over the internet)
+- **Direction:** software → device
+- **Symptom:** the owner gave 13 people access to City One in bulk at 08:35 UTC. 5 were written; 8
+  (device_commands 188670–188677) failed at 08:41:41 with "The job processing this command was lost" /
+  `MaxAttemptsExceededException`, never started.
+- **What was done:** reads only. The 5 that ran took ~70 s each, one after another (the per-terminal lock).
+  The 8 waited behind them; `WithoutOverlapping` releases every 15 s and each release is a queue attempt
+  (`$tries = 25`, two workers), so a job that cannot start within ~6 minutes is lost. Earlier the same day
+  4-person bulk runs had fitted inside that window.
+- **Root cause:** the first bulk give (ca89fec) dispatched one `PROPAGATE_EMPLOYEE` per person per terminal.
+  Single pushes never queue more than a couple per terminal, so the limit was never met before.
+- **Fix:** `bulkTerminals` dispatches ONE `PROPAGATE_EMPLOYEE` per terminal with `employee_ids` (at most 20,
+  inside the 30-minute job timeout); `DeviceCommandHandler` works through the list, one person's failure never
+  stopping the rest, and reports "N of M written" with the failed names. Test
+  `test_one_bulk_give_command_writes_everyone_on_its_list`.
+- **Verified:** tests only. To verify on hardware: the owner re-runs the 8 through Bulk actions → Give terminal
+  access → City One Hotel, and the command shows "8 of 8 written".
+- **Evidence:** device_commands 188665–188677 (created 08:35:05; 188665–188669 succeeded 08:36–08:41, the rest
+  failed 08:41:41).
+- **Status:** OPEN
+- **Keywords:** bulk give access, bulk-terminals, propagate_employee, employee_ids, MaxAttemptsExceededException, attempted too many times, job was lost, WithoutOverlapping, releaseAfter, City One
 
 ### DC-057 — The staging container was running production's queue: "Unknown device command 'propagate_employee'"
 

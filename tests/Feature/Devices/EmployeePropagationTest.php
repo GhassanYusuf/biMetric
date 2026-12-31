@@ -169,6 +169,29 @@ class EmployeePropagationTest extends TestCase
         $this->assertDatabaseCount('device_commands', 0);
     }
 
+    /** One bulk command per terminal works through every person on its list (2026-12-31: 8 of 13 were lost). */
+    public function test_one_bulk_give_command_writes_everyone_on_its_list(): void
+    {
+        $driver = new FakeBiometricDriver;
+        $this->app->instance(BiometricDeviceDriver::class, $driver);
+        Device::withoutGlobalScopes()->whereKey($this->adopted->id)->update(['restart_before_operations' => false]);
+        Tenancy::set($this->tenant->id);
+        $others = collect(range(1, 3))->map(fn ($n) => Employee::create(['tenant_id' => $this->tenant->id, 'name' => "P{$n}", 'employee_code' => (string) (900 + $n), 'is_active' => true]));
+        Tenancy::clear();
+
+        $this->asAdmin()->postJson('/api/employees/bulk-terminals', [
+            'ids' => [$this->employee->id, ...$others->pluck('id')],
+            'device_ids' => [$this->adopted->id],
+            'action' => 'give',
+        ])->assertOk();
+
+        $command = \App\Models\DeviceCommand::withoutGlobalScopes()->where('command', \App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->sole();
+        $this->assertSame('succeeded', $command->status);
+        $this->assertStringContainsString('4 of 4 written', $command->message);
+        $this->assertSame(['501', '901', '902', '903'], EmployeeDeviceMap::withoutGlobalScopes()->where('device_id', $this->adopted->id)
+            ->whereNull('valid_to')->orderBy('device_user_id')->pluck('device_user_id')->all(), 'each under the employee code');
+    }
+
     /**
      * Bulk actions (owner, 2026-12-31): "give terminal access" queues one push per person per terminal;
      * "remove terminal access" queues one REMOVE_USERS per terminal for only the people on it. A resigned
@@ -191,8 +214,8 @@ class EmployeePropagationTest extends TestCase
             'device_ids' => [$this->adopted->id, $second->id],
             'action' => 'give',
         ])->assertOk()->assertJsonPath('data.queued', 4)->assertJsonPath('data.not_given', ['Gone']);
-        $this->assertSame(4, $cmd(\App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->count());
-        $this->assertSame(0, $cmd(\App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->where('payload->employee_id', $gone->id)->count());
+        $this->assertSame(2, $cmd(\App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->count(), 'one command per terminal, not per person');
+        $this->assertTrue($cmd(\App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->get()->every(fn ($c) => $c->payload['employee_ids'] === [$this->employee->id, $other->id]), 'the resigned one left out');
         $this->assertTrue($cmd(\App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->get()->every(fn ($c) => $c->payload['to_employee_code'] === true), 'the employee code by default');
 
         $this->asAdmin()->postJson('/api/employees/bulk-terminals', [

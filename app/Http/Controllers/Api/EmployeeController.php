@@ -448,17 +448,24 @@ class EmployeeController extends Controller
         $notGiven = [];
 
         if ($data['action'] === 'give') {
+            $give = [];
             foreach ($allowed as $employee) {
-                if ($reason = $employee->accessEndedReason()) {
+                if ($employee->accessEndedReason()) {
                     $notGiven[] = $employee->name;
 
                     continue;
                 }
-                foreach ($writable as $device) {
+                $give[] = (int) $employee->id;
+            }
+            // ONE command per terminal per batch of 20, working through the list (DeviceCommandHandler): one per
+            // person queued them behind each other and the later ones ran out of attempts (2026-12-31).
+            // 20 × ~70 s stays inside the job's 30-minute timeout.
+            foreach ($writable as $device) {
+                foreach (array_chunk($give, 20) as $chunk) {
                     $bus->dispatch($device, \App\Models\DeviceCommand::PROPAGATE_EMPLOYEE, [
-                        'employee_id' => $employee->id, 'to_employee_code' => $toCode, 'apply_role' => false,
+                        'employee_ids' => $chunk, 'to_employee_code' => $toCode, 'apply_role' => false,
                     ], 1);
-                    $queued++;
+                    $queued += count($chunk);
                 }
             }
             $message = $writable->isEmpty() ? 'No terminal chosen can be written.' : sprintf('Giving %d %s access to %s: %d push%s queued.', $allowed->count() - count($notGiven),

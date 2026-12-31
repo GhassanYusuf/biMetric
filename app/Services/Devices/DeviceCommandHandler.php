@@ -72,7 +72,44 @@ class DeviceCommandHandler
 
             // The employee screen's push, one terminal per command (DC-056). The propagator reports a refusal or a
             // failure as data, never by throwing, so the row succeeds and the result says what happened.
-            DeviceCommand::PROPAGATE_EMPLOYEE => (function () use ($device, $payload) {
+            /*
+             * `employee_ids` (bulk give access, 2026-12-31): ONE command per terminal works through the list. One
+             * command per person made them wait behind each other for the device lock; at ~70 s a push on City One,
+             * the 6th onward ran out of queue attempts before starting (8 of 13 lost on 2026-12-31).
+             */
+            DeviceCommand::PROPAGATE_EMPLOYEE => isset($payload['employee_ids']) ? (function () use ($device, $payload) {
+                $propagator = app(\App\Services\Employees\EmployeeDevicePropagator::class);
+                $states = ['written' => [], 'skipped' => [], 'failed' => []];
+                $results = [];
+                foreach ((array) $payload['employee_ids'] as $id) {
+                    $employee = \App\Models\Employee::query()->find((int) $id);
+                    if ($employee === null) {
+                        $states['skipped'][] = "#{$id}";
+
+                        continue;
+                    }
+                    try {
+                        $result = $propagator->push($employee, [$device], (bool) ($payload['to_employee_code'] ?? false), (bool) ($payload['apply_role'] ?? false));
+                        $state = count($result['written']) ? 'written' : (count($result['failed']) ? 'failed' : 'skipped');
+                    } catch (\Throwable $e) {
+                        // One person's failure never stops the rest of the list.
+                        $result = ['written' => [], 'skipped' => [], 'failed' => [['device_id' => $device->id, 'device_name' => $device->name, 'error' => $e->getMessage()]]];
+                        $state = 'failed';
+                    }
+                    $states[$state][] = $employee->name;
+                    $results[$employee->id] = $result;
+                }
+                $total = count((array) $payload['employee_ids']);
+                $message = count($states['written'])." of {$total} written to {$device->name}.";
+                if ($states['failed']) {
+                    $message .= ' FAILED: '.implode(', ', $states['failed']).'.';
+                }
+                if ($states['skipped']) {
+                    $message .= ' Skipped: '.implode(', ', $states['skipped']).'.';
+                }
+
+                return ['message' => $message, 'raw' => ['propagations' => $results, 'states' => $states]];
+            })() : (function () use ($device, $payload) {
                 $employee = $this->employee($payload);
                 $result = app(\App\Services\Employees\EmployeeDevicePropagator::class)->push(
                     $employee, [$device], (bool) ($payload['to_employee_code'] ?? false), (bool) ($payload['apply_role'] ?? false),
