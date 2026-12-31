@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../shared/api';
 import { useAuth } from '../../shared/auth';
@@ -169,7 +169,14 @@ export default function Employees() {
      * screen only: a new search, filter or page clears them, so a tick can never act on someone
      * no longer in view. A live refresh (rule 18) keeps them, dropping anyone who left the page.
      */
-    const [selectedIds, setSelectedIds] = useState([]);
+    /*
+     * The ticked people, each with the row as last seen (owner, 2026-12-31: "don't clear unless I clear"). Kept
+     * across bulk actions, searches, filters and pages, so a second bulk action can run on the same people; only
+     * Clear, the header box, or deleting them unticks. Rows still on screen refresh their copy.
+     */
+    const [selectedRows, setSelectedRows] = useState({});
+    const selectedIds = useMemo(() => Object.keys(selectedRows).map(Number), [selectedRows]);
+    const selectedPeople = useMemo(() => Object.values(selectedRows), [selectedRows]);
     const [bulkDeleting, setBulkDeleting] = useState(false);
     const [bulkMoving, setBulkMoving] = useState(false);
     // 'give' | 'remove' | null: the bulk terminal-access dialog (2026-12-31).
@@ -313,7 +320,6 @@ export default function Employees() {
     // Debounced server-side search — no full reload, just the list re-queries.
     function onSearch(term) {
         setSearch(term);
-        setSelectedIds([]);
         clearTimeout(debounce.current);
         debounce.current = setTimeout(() => {
             // A new term is a new result set, so page 1 of it — page 4 of the old
@@ -323,17 +329,17 @@ export default function Employees() {
         }, 200);
     }
 
-    // Anyone no longer on the page (deleted, or moved out by a live refresh) is unticked.
+    // Ticked people still on screen get their fresh row; people off screen stay ticked (2026-12-31).
     useEffect(() => {
-        setSelectedIds((ids) => {
-            const onPage = new Set(rows.map((r) => r.id));
-            const kept = ids.filter((id) => onPage.has(id));
-            return kept.length === ids.length ? ids : kept;
+        setSelectedRows((sel) => {
+            let changed = false;
+            const next = { ...sel };
+            rows.forEach((r) => { if (next[r.id] && next[r.id] !== r) { next[r.id] = r; changed = true; } });
+            return changed ? next : sel;
         });
     }, [rows]);
 
     function goToPage(next) {
-        setSelectedIds([]);
         pageRef.current = next;
         load(search, filters, next);
     }
@@ -962,7 +968,7 @@ export default function Employees() {
         search,
         onSearch,
         filters,
-        onFilters: (next) => { setSelectedIds([]); setFilters(next); },
+        onFilters: (next) => setFilters(next),
         companies,
         departments,
         // The tree counts the people the Status filter lists (2026-11-03): everyone for
@@ -992,9 +998,15 @@ export default function Employees() {
         // Tick to delete or move several (2026-11-15, 2026-11-16): for someone who may do either.
         selectable: can('employees.delete') || (can('employees.update') && companies.length > 0),
         selectedIds,
-        onToggleSelect: (id, on) => setSelectedIds((ids) => (on ? [...new Set([...ids, id])] : ids.filter((x) => x !== id))),
-        onSelectPage: () => setSelectedIds(rows.map((r) => r.id)),
-        onClearSelection: () => setSelectedIds([]),
+        onToggleSelect: (id, on) => setSelectedRows((sel) => {
+            const next = { ...sel };
+            const row = rows.find((r) => r.id === id);
+            if (on && row) next[id] = row;
+            else delete next[id];
+            return next;
+        }),
+        onSelectPage: () => setSelectedRows((sel) => ({ ...sel, ...Object.fromEntries(rows.map((r) => [r.id, r])) })),
+        onClearSelection: () => setSelectedRows({}),
         onBulkDelete: can('employees.delete') ? () => setBulkDeleting(true) : null,
         onBulkMove: can('employees.update') && companies.length > 0 ? () => setBulkMoving(true) : null,
         onBulkGiveAccess: can('employees.push') && devices.length > 0 ? () => setBulkTerminals('give') : null,
@@ -1140,10 +1152,11 @@ export default function Employees() {
             )}
             {bulkDeleting && (
                 <BulkDeleteEmployeesModal
-                    employees={rows.filter((r) => selectedIds.includes(r.id))}
+                    employees={selectedPeople}
                     onDone={async () => {
                         setBulkDeleting(false);
-                        setSelectedIds([]);
+                        // They are deleted or resigned: nothing left to act on.
+                        setSelectedRows({});
                         // Deleted, resigned or waiting for terminals: rows and tree counts changed.
                         loadDepartments();
                         await load(search, filters);
@@ -1154,11 +1167,10 @@ export default function Employees() {
             {bulkTerminals && (
                 <BulkTerminalAccessModal
                     mode={bulkTerminals}
-                    employees={rows.filter((r) => selectedIds.includes(r.id))}
+                    employees={selectedPeople}
                     devices={devices}
                     onDone={(data, label) => {
                         setBulkTerminals(null);
-                        setSelectedIds([]);
                         if (data?.batch) setBulkJob({ batch: data.batch, label, status: null });
                     }}
                     onClose={() => setBulkTerminals(null)}
@@ -1166,12 +1178,11 @@ export default function Employees() {
             )}
             {bulkMoving && (
                 <BulkMoveEmployeesModal
-                    employees={rows.filter((r) => selectedIds.includes(r.id))}
+                    employees={selectedPeople}
                     companies={companies}
                     departments={departments}
                     onDone={async () => {
                         setBulkMoving(false);
-                        setSelectedIds([]);
                         // The tree counts and, under a company filter, the list itself changed.
                         loadDepartments();
                         await load(search, filters);
