@@ -17,6 +17,7 @@ import DeleteEmployeeModal from './DeleteEmployeeModal';
 import BulkDeleteEmployeesModal from './BulkDeleteEmployeesModal';
 import BulkMoveEmployeesModal from './BulkMoveEmployeesModal';
 import BulkTerminalAccessModal from './BulkTerminalAccessModal';
+import BulkProgress from './BulkProgress';
 import { useNoPunchHighlight } from './NoPunchHighlight';
 import DuplicateScanModal from './DuplicateScanModal';
 import MoveToCompanyModal from './MoveToCompanyModal';
@@ -90,6 +91,41 @@ export default function Employees() {
     // Employees whose fingerprints are being read into the system right now.
     const readingFingers = useRef(new Set());
     const toast = useToast();
+
+    /*
+     * A bulk give / remove access being followed (2026-12-31): { batch, label, status }. Kept in localStorage so a
+     * reload or another page and back still shows it until it finishes; the server keeps it a day.
+     */
+    const [bulkJob, setBulkJob] = useState(() => {
+        try { return JSON.parse(localStorage.getItem('employees.bulkJob') ?? 'null'); } catch { return null; }
+    });
+    useEffect(() => {
+        if (bulkJob) localStorage.setItem('employees.bulkJob', JSON.stringify({ batch: bulkJob.batch, label: bulkJob.label }));
+        else localStorage.removeItem('employees.bulkJob');
+    }, [bulkJob?.batch]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        if (!bulkJob?.batch) return undefined;
+        let stop = false;
+        let timer;
+        const tick = async () => {
+            try {
+                const res = await api.get(`/employees/bulk-terminals/${bulkJob.batch}`);
+                if (stop) return;
+                if (res.data?.done) {
+                    setBulkJob(null);
+                    (res.data.failed > 0 ? toast.error : toast.success)(res.message);
+                    return;
+                }
+                setBulkJob((j) => (j ? { ...j, status: res.data } : j));
+            } catch (err) {
+                if (stop) return;
+                if (err instanceof ApiError && err.status === 404) { setBulkJob(null); return; }
+            }
+            timer = setTimeout(tick, 3000);
+        };
+        tick();
+        return () => { stop = true; clearTimeout(timer); };
+    }, [bulkJob?.batch]); // eslint-disable-line react-hooks/exhaustive-deps
     const [rows, setRows] = useState([]);
     const [devices, setDevices] = useState([]);
     // Terminal names for the filters when the full list is not allowed (2026-11-11).
@@ -990,6 +1026,7 @@ export default function Employees() {
 
     return (
         <>
+            <BulkProgress job={bulkJob} />
             {/*
               * The skeleton is for the FIRST load only. Testing `rows.length === 0`
               * here instead meant a search matching nobody unmounted the whole page
@@ -1110,7 +1147,11 @@ export default function Employees() {
                     mode={bulkTerminals}
                     employees={rows.filter((r) => selectedIds.includes(r.id))}
                     devices={devices}
-                    onDone={() => setBulkTerminals(null)}
+                    onDone={(data, label) => {
+                        setBulkTerminals(null);
+                        setSelectedIds([]);
+                        if (data?.batch) setBulkJob({ batch: data.batch, label, status: null });
+                    }}
                     onClose={() => setBulkTerminals(null)}
                 />
             )}

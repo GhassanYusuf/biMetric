@@ -77,12 +77,15 @@ class DeviceCommandHandler
              * command per person made them wait behind each other for the device lock; at ~70 s a push on City One,
              * the 6th onward ran out of queue attempts before starting (8 of 13 lost on 2026-12-31).
              */
-            DeviceCommand::PROPAGATE_EMPLOYEE => isset($payload['employee_ids']) ? (function () use ($device, $payload) {
+            DeviceCommand::PROPAGATE_EMPLOYEE => isset($payload['employee_ids']) ? (function () use ($device, $payload, $command) {
                 $propagator = app(\App\Services\Employees\EmployeeDevicePropagator::class);
                 $states = ['written' => [], 'skipped' => [], 'failed' => []];
                 $results = [];
+                $done = 0;
                 foreach ((array) $payload['employee_ids'] as $id) {
                     $employee = \App\Models\Employee::query()->find((int) $id);
+                    // Who is being written now, and how many are done: the bulk progress bar (2026-12-31).
+                    self::progress($command, $done, $employee?->name);
                     if ($employee === null) {
                         $states['skipped'][] = "#{$id}";
 
@@ -98,6 +101,7 @@ class DeviceCommandHandler
                     }
                     $states[$state][] = $employee->name;
                     $results[$employee->id] = $result;
+                    self::progress($command, ++$done, null);
                 }
                 $total = count((array) $payload['employee_ids']);
                 $message = count($states['written'])." of {$total} written to {$device->name}.";
@@ -144,7 +148,7 @@ class DeviceCommandHandler
                 $this->employee($payload),
             ),
 
-            DeviceCommand::REMOVE_USERS => $this->removeMany($device, $payload),
+            DeviceCommand::REMOVE_USERS => $this->removeMany($device, $payload, $command),
 
             DeviceCommand::ENROLL_FINGERPRINT => $this->enrollment->captureFingerprint(
                 $device,
@@ -251,7 +255,17 @@ class DeviceCommandHandler
      *
      * @return array{message:string, raw:array<string,mixed>}
      */
-    private function removeMany(Device $device, array $payload): array
+    /**
+     * Progress of a command that works through a list (bulk give / remove access): how many are done and who is
+     * being written now. In the cache, not the row: it changes every minute and is worthless once the row has
+     * its result. Read by EmployeeController::bulkTerminalsStatus.
+     */
+    public static function progress(DeviceCommand $command, int $done, ?string $current): void
+    {
+        \Illuminate\Support\Facades\Cache::put("command-progress:{$command->id}", ['done' => $done, 'current' => $current], now()->addHours(6));
+    }
+
+    private function removeMany(Device $device, array $payload, ?DeviceCommand $command = null): array
     {
         $deleteAfter = [];
         foreach ($payload['employees'] ?? [] as $row) {
@@ -267,8 +281,15 @@ class DeviceCommandHandler
         }
 
         $offboarding = app(\App\Services\Integration\EmployeeOffboarding::class);
+        $done = count($deleteAfter) - $employees->count(); // already off before this run
+        if ($command) {
+            self::progress($command, $done, null);
+        }
 
-        return $this->users->removeEmployees($device, $employees, function (Employee $employee) use ($deleteAfter, $offboarding) {
+        return $this->users->removeEmployees($device, $employees, function (Employee $employee) use ($deleteAfter, $offboarding, $command, &$done) {
+            if ($command) {
+                self::progress($command, ++$done, null);
+            }
             if (! empty($deleteAfter[$employee->id])) {
                 $offboarding->deleteIfOffAllTargets($employee, $deleteAfter[$employee->id]);
             }

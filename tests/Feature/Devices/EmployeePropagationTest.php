@@ -179,11 +179,17 @@ class EmployeePropagationTest extends TestCase
         $others = collect(range(1, 3))->map(fn ($n) => Employee::create(['tenant_id' => $this->tenant->id, 'name' => "P{$n}", 'employee_code' => (string) (900 + $n), 'is_active' => true]));
         Tenancy::clear();
 
-        $this->asAdmin()->postJson('/api/employees/bulk-terminals', [
+        $batch = $this->asAdmin()->postJson('/api/employees/bulk-terminals', [
             'ids' => [$this->employee->id, ...$others->pluck('id')],
             'device_ids' => [$this->adopted->id],
             'action' => 'give',
-        ])->assertOk();
+        ])->assertOk()->json('data.batch');
+
+        // The progress bar's endpoint: the test queue has already run it.
+        $this->asAdmin()->getJson("/api/employees/bulk-terminals/{$batch}")->assertOk()
+            ->assertJsonPath('data.done', true)->assertJsonPath('data.people_done', 4)->assertJsonPath('data.people_total', 4)
+            ->assertJsonPath('data.failed', 0);
+        $this->asAdmin()->getJson('/api/employees/bulk-terminals/not-a-batch')->assertNotFound();
 
         $command = \App\Models\DeviceCommand::withoutGlobalScopes()->where('command', \App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->sole();
         $this->assertSame('succeeded', $command->status);

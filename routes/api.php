@@ -168,6 +168,7 @@ Route::middleware(['auth:sanctum', 'tenant', 'password.changed'])->group(functio
     Route::post('employees/bulk-move', [EmployeeController::class, 'bulkMove']);
     // Give or remove terminal access for the ticked people (2026-12-31).
     Route::post('employees/bulk-terminals', [EmployeeController::class, 'bulkTerminals']);
+    Route::get('employees/bulk-terminals/{batch}', [EmployeeController::class, 'bulkTerminalsStatus']);
     Route::apiResource('employees', EmployeeController::class)->names('api.employees');
     // Delete with the choice spelled out: record only / resign / everywhere (2026-11-03).
     Route::post('employees/{employee}/offboard', [EmployeeController::class, 'offboard']);

@@ -52,7 +52,7 @@ export default function BulkTerminalAccessModal({ mode, employees, devices, onDo
             const d = res.data ?? {};
             const partial = Object.keys(d.skipped_terminals ?? {}).length > 0 || (d.refused ?? []).length > 0 || (d.not_given ?? []).length > 0;
             (partial ? toast.info : toast.success)(res.message);
-            onDone();
+            onDone(d, give ? `Giving access to ${names}` : `Removing access from ${names}`);
         } catch (err) {
             toast.error(err instanceof ApiError ? err.message : 'Could not queue the change.');
             setBusy(false);

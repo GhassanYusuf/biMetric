@@ -446,6 +446,7 @@ class EmployeeController extends Controller
         $bus = app(\App\Services\Devices\DeviceCommandBus::class);
         $queued = 0;
         $notGiven = [];
+        $commandIds = [];
 
         if ($data['action'] === 'give') {
             $give = [];
@@ -462,9 +463,9 @@ class EmployeeController extends Controller
             // 20 × ~70 s stays inside the job's 30-minute timeout.
             foreach ($writable as $device) {
                 foreach (array_chunk($give, 20) as $chunk) {
-                    $bus->dispatch($device, \App\Models\DeviceCommand::PROPAGATE_EMPLOYEE, [
+                    $commandIds[] = $bus->dispatch($device, \App\Models\DeviceCommand::PROPAGATE_EMPLOYEE, [
                         'employee_ids' => $chunk, 'to_employee_code' => $toCode, 'apply_role' => false,
-                    ], 1);
+                    ], 1)->id;
                     $queued += count($chunk);
                 }
             }
@@ -477,9 +478,9 @@ class EmployeeController extends Controller
                 $on = \App\Models\EmployeeDeviceMap::query()->where('device_id', $device->id)->whereNull('valid_to')
                     ->whereIn('employee_id', $ids)->pluck('employee_id')->map(fn ($i) => (int) $i)->unique()->values();
                 foreach ($on->chunk(\App\Services\Integration\EmployeeOffboarding::BATCH_SIZE) as $chunk) {
-                    $bus->dispatch($device, \App\Models\DeviceCommand::REMOVE_USERS, [
+                    $commandIds[] = $bus->dispatch($device, \App\Models\DeviceCommand::REMOVE_USERS, [
                         'employees' => $chunk->map(fn ($id) => ['id' => $id])->values()->all(),
-                    ]);
+                    ])->id;
                     $queued += $chunk->count();
                 }
             }
@@ -499,12 +500,65 @@ class EmployeeController extends Controller
             $message .= ' No permission for: '.implode(', ', $refused).'.';
         }
 
+        // A batch the screen can follow with a progress bar (2026-12-31: "I was not able to tell if it is finished").
+        $batch = (string) \Illuminate\Support\Str::uuid();
+        \Illuminate\Support\Facades\Cache::put("bulk-terminals:{$batch}", [
+            'user_id' => $request->user()->id, 'action' => $data['action'], 'commands' => $commandIds,
+        ], now()->addDay());
+
         return ApiResponse::success([
+            'batch' => $commandIds === [] ? null : $batch,
             'queued' => $queued,
             'skipped_terminals' => $skippedTerminals,
             'not_given' => $notGiven,
             'refused' => $refused,
         ], $message);
+    }
+
+    /**
+     * Progress of a bulk give / remove (2026-12-31): people done out of people asked for, across every terminal,
+     * who is being written now, and when all is finished the outcome per terminal. Only the user who started it.
+     */
+    public function bulkTerminalsStatus(Request $request, string $batch): JsonResponse
+    {
+        $entry = \Illuminate\Support\Facades\Cache::get("bulk-terminals:{$batch}");
+        if (! is_array($entry) || (int) $entry['user_id'] !== (int) $request->user()->id) {
+            return ApiResponse::error('That bulk change is not known (it may be more than a day old).', [], 404);
+        }
+        $commands = \App\Models\DeviceCommand::query()->with('device:id,name')->whereIn('id', $entry['commands'])->orderBy('id')->get();
+        $total = 0;
+        $done = 0;
+        $current = [];
+        $lines = [];
+        $failed = 0;
+        foreach ($commands as $c) {
+            $people = count($c->payload['employee_ids'] ?? $c->payload['employees'] ?? []);
+            $total += $people;
+            $device = $c->device?->name ?? "Terminal {$c->device_id}";
+            if ($c->isFinished()) {
+                $done += $people;
+                $lines[] = $c->message ?: "{$device}: {$c->status}.";
+                $states = $c->raw_response['states'] ?? null;
+                $failed += is_array($states) ? count($states['failed'] ?? []) : ($c->status === \App\Models\DeviceCommand::STATUS_SUCCEEDED ? count($c->raw_response['refused'] ?? []) : $people);
+
+                continue;
+            }
+            $p = \Illuminate\Support\Facades\Cache::get("command-progress:{$c->id}");
+            $done += min($people, (int) ($p['done'] ?? 0));
+            if ($c->status === \App\Models\DeviceCommand::STATUS_RUNNING) {
+                $current[] = ['device' => $device, 'name' => $p['current'] ?? null];
+            }
+        }
+        $finished = $commands->every(fn ($c) => $c->isFinished());
+
+        return ApiResponse::success([
+            'action' => $entry['action'],
+            'done' => $finished,
+            'people_done' => $done,
+            'people_total' => $total,
+            'current' => $current,
+            'failed' => $failed,
+        ], $finished ? implode(' ', $lines) : "{$done} of {$total} done.");
     }
 
     /**
