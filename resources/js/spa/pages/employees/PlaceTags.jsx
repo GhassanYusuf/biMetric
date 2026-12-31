@@ -4,8 +4,8 @@ import { FOCUS } from '../../shared/theme';
 
 /*
 | Company and department tags for the employee filter (owner, 2026-12-31: "who works in 7hotel, City One and
-| Coral Bay, or only 7hotel and City One"). Each tag is a company or a department; with two or more, the
-| operator chooses how they combine:
+| Coral Bay, or only 7hotel and City One"). Each tag is a company or a department; the operator chooses how
+| they combine (with one tag: Any, or Only this company):
 |   all    works at every one of them (the default)
 |   any    works at at least one of them
 |   exact  works at these companies and no other (a department counts as its company)
@@ -56,20 +56,31 @@ export default function PlaceTags({ companies, departments, value, match, onChan
                     emptyText="No company or department matches."
                 />
             </div>
-            {value.length > 1 && (
+            {/*
+              * With ONE tag (owner, 2026-12-31: "The7Hotel › Hotel, only this company or any"): "Any" = there, and
+              * maybe elsewhere too; "Only this company" = there and at no other company. All and any are the same
+              * question for one tag, so they share the "Any" button.
+              */}
+            {value.length > 0 && (
                 <div role="radiogroup" aria-label="How the tags combine" className="inline-flex rounded-xl bg-slate-100 p-0.5 text-sm">
-                    {[['all', 'All of these'], ['any', 'Any of these'], ['exact', 'Only these companies']].map(([key, label]) => (
+                    {(value.length === 1
+                        ? [['all', 'Any'], ['exact', 'Only this company']]
+                        : [['all', 'All of these'], ['any', 'Any of these'], ['exact', 'Only these companies']]
+                    ).map(([key, label]) => {
+                        const on = value.length === 1 && key === 'all' ? match !== 'exact' : match === key;
+                        return (
                         <button
                             key={key}
                             type="button"
                             role="radio"
-                            aria-checked={match === key}
+                            aria-checked={on}
                             onClick={() => onChange(value, key)}
-                            className={`rounded-lg px-3 py-1.5 ${match === key ? 'bg-white font-medium text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'} ${FOCUS}`}
+                            className={`rounded-lg px-3 py-1.5 ${on ? 'bg-white font-medium text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'} ${FOCUS}`}
                         >
                             {label}
                         </button>
-                    ))}
+                        );
+                    })}
                 </div>
             )}
         </div>

@@ -101,6 +101,9 @@ class MultiCompanyEmployeesTest extends TestCase
         $this->assertSame(['Only Hotel'], $this->names("{$h}&places_match=exact"), 'Adel also works at City One');
         $this->assertSame(['Adel'], $this->names("{$h}&{$c}&places_match=exact"));
         $this->assertSame(['Adel'], $this->names("{$h}&places[]=d:{$this->kitchen->id}"), 'a department tag');
+        // One department tag, "Only this company": in that department and at no other company.
+        $this->assertSame(['Adel'], $this->names("places[]=d:{$this->kitchen->id}"));
+        $this->assertSame([], $this->names("places[]=d:{$this->kitchen->id}&places_match=exact"), 'Adel also works at The7Hotel');
         $this->assertSame(['Adel', 'Only City', 'Only Hotel'], $this->names('places[]=x:1'), 'a malformed tag is ignored');
     }
 
