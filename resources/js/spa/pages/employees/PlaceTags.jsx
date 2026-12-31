@@ -13,7 +13,7 @@ import { FOCUS } from '../../shared/theme';
 */
 const byName = (a, b) => a.label.localeCompare(b.label);
 
-export default function PlaceTags({ companies, departments, value, match, onChange, className = '' }) {
+export default function PlaceTags({ companies, departments, value, match, onChange, fromTree = null, className = '' }) {
     const names = useMemo(() => {
         const company = new Map(companies.map((c) => [c.id, c.name]));
         const map = new Map();
@@ -23,9 +23,12 @@ export default function PlaceTags({ companies, departments, value, match, onChan
     }, [companies, departments]);
 
     const options = useMemo(() => [...names.entries()]
-        .filter(([key]) => !value.includes(key))
+        .filter(([key]) => !value.includes(key) && key !== fromTree)
         .map(([key, label]) => ({ value: key, label }))
-        .sort(byName), [names, value]);
+        .sort(byName), [names, value, fromTree]);
+    // The tree's choice counts as a tag once any tag is added (2026-12-31); alone it is the tree's usual filter.
+    const showTree = fromTree && value.length > 0;
+    const count = value.length + (showTree ? 1 : 0);
 
     const add = (key) => { if (key && !value.includes(key)) onChange([...value, key], match); };
     const remove = (key) => onChange(value.filter((k) => k !== key), match);
@@ -33,6 +36,15 @@ export default function PlaceTags({ companies, departments, value, match, onChan
     return (
         <div className={`flex flex-wrap items-center gap-2 ${className}`}>
             <span className="text-sm font-medium text-slate-700">Works at</span>
+            {showTree && (
+                <span
+                    className="inline-flex items-center rounded-full bg-white px-3 py-1 text-sm text-violet-900 ring-1 ring-violet-300"
+                    title="Chosen in Company › Department on the left. Choose All employees there to remove it."
+                >
+                    {names.get(fromTree) ?? fromTree}
+                    <span className="ml-1.5 text-xs text-slate-500">(from the list)</span>
+                </span>
+            )}
             {value.map((key) => (
                 <span key={key} className="inline-flex items-center gap-1 rounded-full bg-violet-50 py-1 pl-3 pr-1 text-sm text-violet-900 ring-1 ring-violet-200">
                     {names.get(key) ?? key}
@@ -61,13 +73,13 @@ export default function PlaceTags({ companies, departments, value, match, onChan
               * maybe elsewhere too; "Only this company" = there and at no other company. All and any are the same
               * question for one tag, so they share the "Any" button.
               */}
-            {value.length > 0 && (
+            {count > 0 && (
                 <div role="radiogroup" aria-label="How the tags combine" className="inline-flex rounded-xl bg-slate-100 p-0.5 text-sm">
-                    {(value.length === 1
+                    {(count === 1
                         ? [['all', 'Any'], ['exact', 'Only this company']]
                         : [['all', 'All of these'], ['any', 'Any of these'], ['exact', 'Only these companies']]
                     ).map(([key, label]) => {
-                        const on = value.length === 1 && key === 'all' ? match !== 'exact' : match === key;
+                        const on = count === 1 && key === 'all' ? match !== 'exact' : match === key;
                         return (
                         <button
                             key={key}

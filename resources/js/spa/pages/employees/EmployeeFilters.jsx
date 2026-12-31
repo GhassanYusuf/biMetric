@@ -143,6 +143,7 @@ export default function EmployeeFilters({
                         companies={companies}
                         departments={departments}
                         value={filters.places ?? []}
+                        fromTree={/^[cd]:\d+$/.test(filters.org ?? '') ? filters.org : null}
                         match={filters.placesMatch ?? 'all'}
                         onChange={(places, placesMatch) => onChange({ ...filters, places, placesMatch })}
                         className={stacked ? '' : 'basis-full'}

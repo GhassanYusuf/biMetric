@@ -33,8 +33,16 @@ import EmployeeDetailModal from './EmployeeDetailModal';
 function rosterParams(term, active) {
     const params = new URLSearchParams();
     if (term) params.set('search', term);
-    // The tree's node: a company, a department or 'none' (shared/orgUnits.js).
-    setOrgParams(params, active.org);
+    /*
+     * The tree's node: a company, a department or 'none' (shared/orgUnits.js). With "Works at" tags it is the
+     * FIRST tag (owner, 2026-12-31): the tree stays highlighted and its choice combines with the tags under the
+     * chosen match, instead of the tags only narrowing inside it or the tree being reset.
+     */
+    const treeTag = /^[cd]:\d+$/.test(active.org ?? '') ? active.org : null;
+    const tags = (active.places ?? []).length > 0 && treeTag
+        ? [treeTag, ...active.places.filter((t) => t !== treeTag)]
+        : (active.places ?? []);
+    if (!(tags.length > 0 && treeTag)) setOrgParams(params, active.org);
     // Status: resigned people are left out unless asked for (2026-10-12).
     const status = active.status ?? '';
     if (status === 'active' || status === 'inactive') params.set('is_active', status === 'active' ? '1' : '0');
@@ -50,9 +58,9 @@ function rosterParams(term, active) {
     if (active.punches) params.set('punches', active.punches);
     if (active.idmatch && active.device !== 'none') params.set('device_user_id', active.idmatch);
     // Company / department tags (2026-12-31): all of them (default), any of them, or exactly these companies.
-    (active.places ?? []).forEach((t) => params.append('places[]', t));
+    tags.forEach((t) => params.append('places[]', t));
     // With one tag only "Only this company" changes anything (2026-12-31).
-    if ((active.places ?? []).length > 0 && active.placesMatch && active.placesMatch !== 'all') params.set('places_match', active.placesMatch);
+    if (tags.length > 0 && active.placesMatch && active.placesMatch !== 'all') params.set('places_match', active.placesMatch);
     return params;
 }
 
@@ -954,20 +962,7 @@ export default function Employees() {
         search,
         onSearch,
         filters,
-        onFilters: (next) => {
-            setSelectedIds([]);
-            /*
-             * The tree and the "Works at" tags are two ways of choosing companies, never both at once (owner,
-             * 2026-12-31: with The7Hotel › Hotel still chosen in the tree, the tags only filtered inside it and
-             * looked broken). Adding a tag clears the tree back to "All employees"; choosing in the tree clears
-             * the tags.
-             */
-            const tagsNow = next.places ?? [];
-            const tagsBefore = filters.places ?? [];
-            if (tagsNow.length > 0 && tagsNow.join() !== tagsBefore.join()) next = { ...next, org: '' };
-            else if (next.org && next.org !== filters.org) next = { ...next, places: [] };
-            setFilters(next);
-        },
+        onFilters: (next) => { setSelectedIds([]); setFilters(next); },
         companies,
         departments,
         // The tree counts the people the Status filter lists (2026-11-03): everyone for
