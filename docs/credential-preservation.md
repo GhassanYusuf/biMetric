@@ -223,6 +223,15 @@ from this app"), never as success.
 
 ---
 
+### Bulk give / remove terminal access (2026-12-31)
+
+Employees → tick people → **Bulk actions → Give / Remove terminal access** (`POST /employees/bulk-terminals`).
+It adds no new destructive path: "remove" queues the same `REMOVE_USERS` batch removal as offboarding
+(`DeviceUserSyncService::removeEmployees`, card and fingers saved first, refused if they cannot be), only on
+the chosen terminals and only for the people mapped there; "give" queues the same `PROPAGATE_EMPLOYEE` push
+as the employee screen, which restores card and fingers (step 4). Resigned people, or people whose access
+has ended, are never given access.
+
 ## When it goes wrong — what the operator does
 
 | Situation | What to do |

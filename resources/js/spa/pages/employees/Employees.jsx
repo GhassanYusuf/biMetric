@@ -16,6 +16,7 @@ import MergeModal from './MergeModal';
 import DeleteEmployeeModal from './DeleteEmployeeModal';
 import BulkDeleteEmployeesModal from './BulkDeleteEmployeesModal';
 import BulkMoveEmployeesModal from './BulkMoveEmployeesModal';
+import BulkTerminalAccessModal from './BulkTerminalAccessModal';
 import { useNoPunchHighlight } from './NoPunchHighlight';
 import DuplicateScanModal from './DuplicateScanModal';
 import MoveToCompanyModal from './MoveToCompanyModal';
@@ -123,6 +124,8 @@ export default function Employees() {
     const [selectedIds, setSelectedIds] = useState([]);
     const [bulkDeleting, setBulkDeleting] = useState(false);
     const [bulkMoving, setBulkMoving] = useState(false);
+    // 'give' | 'remove' | null: the bulk terminal-access dialog (2026-12-31).
+    const [bulkTerminals, setBulkTerminals] = useState(null);
     // Amber rows for people with no punches, this viewer's choice (2026-11-03).
     const [highlightNoPunches, setHighlightNoPunches] = useNoPunchHighlight();
     const [viewing, setViewing] = useState(null); // employee whose enrollment is open
@@ -946,6 +949,8 @@ export default function Employees() {
         onClearSelection: () => setSelectedIds([]),
         onBulkDelete: can('employees.delete') ? () => setBulkDeleting(true) : null,
         onBulkMove: can('employees.update') && companies.length > 0 ? () => setBulkMoving(true) : null,
+        onBulkGiveAccess: can('employees.push') && devices.length > 0 ? () => setBulkTerminals('give') : null,
+        onBulkRemoveAccess: can('employees.push') && devices.length > 0 ? () => setBulkTerminals('remove') : null,
         onEnroll: (employee) => setEnrolling(employee),
         onEdit: (employee) => {
             setEditing(employee);
@@ -1095,6 +1100,15 @@ export default function Employees() {
                         await load(search, filters);
                     }}
                     onClose={() => setBulkDeleting(false)}
+                />
+            )}
+            {bulkTerminals && (
+                <BulkTerminalAccessModal
+                    mode={bulkTerminals}
+                    employees={rows.filter((r) => selectedIds.includes(r.id))}
+                    devices={devices}
+                    onDone={() => setBulkTerminals(null)}
+                    onClose={() => setBulkTerminals(null)}
                 />
             )}
             {bulkMoving && (

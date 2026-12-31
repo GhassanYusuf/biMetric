@@ -401,6 +401,100 @@ class EmployeeController extends Controller
     }
 
     /**
+     * Gives or removes terminal access for the ticked people (owner, 2026-12-31: "give bulk access or remove").
+     *
+     *   give    one queued PROPAGATE_EMPLOYEE per person per terminal: the same push as the employee screen's
+     *           (user ID, name, card, fingers put back, read back), on the interactive lane.
+     *   remove  one queued REMOVE_USERS per terminal for the people on it (batches of 60): the same removal as
+     *           everywhere else, so each person's card and fingerprints are saved into the system before they
+     *           are deleted from the terminal (rule 19). Records stay; only the terminals change.
+     *
+     * Permission per person (pushToDevice). A resigned person, or one whose valid period has ended, is never
+     * given access. A terminal that cannot take writes is reported, not tried. At most 500 people, 20 terminals.
+     */
+    public function bulkTerminals(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer', 'distinct'],
+            'device_ids' => ['required', 'array', 'min:1', 'max:20'],
+            'device_ids.*' => ['integer', 'distinct'],
+            'action' => ['required', 'in:give,remove'],
+        ]);
+
+        $devices = Device::query()->whereIn('id', $data['device_ids'])->orderBy('name')->get();
+        if ($devices->isEmpty()) {
+            return ApiResponse::error('None of those terminals exist here.', ['device_ids' => ['Unknown terminal.']], 422);
+        }
+        $employees = Employee::query()->whereIn('id', $data['ids'])->get();
+        $allowed = $employees->filter(fn (Employee $e) => $request->user()->can('pushToDevice', $e));
+        $refused = $employees->diffKeys($allowed)->pluck('name')->values()->all();
+
+        $skippedTerminals = [];
+        foreach ($devices as $d) {
+            if ($why = $d->userWriteRefusal()) {
+                $skippedTerminals[$d->name] = $why;
+            }
+        }
+        $writable = $devices->reject(fn (Device $d) => isset($skippedTerminals[$d->name]));
+        $bus = app(\App\Services\Devices\DeviceCommandBus::class);
+        $queued = 0;
+        $notGiven = [];
+
+        if ($data['action'] === 'give') {
+            foreach ($allowed as $employee) {
+                if ($reason = $employee->accessEndedReason()) {
+                    $notGiven[] = $employee->name;
+
+                    continue;
+                }
+                foreach ($writable as $device) {
+                    $bus->dispatch($device, \App\Models\DeviceCommand::PROPAGATE_EMPLOYEE, [
+                        'employee_id' => $employee->id, 'to_employee_code' => false, 'apply_role' => false,
+                    ], 1);
+                    $queued++;
+                }
+            }
+            $message = $writable->isEmpty() ? 'No terminal chosen can be written.' : sprintf('Giving %d %s access to %s: %d push%s queued.', $allowed->count() - count($notGiven),
+                $allowed->count() - count($notGiven) === 1 ? 'person' : 'people', $writable->pluck('name')->join(', ', ' and '),
+                $queued, $queued === 1 ? '' : 'es');
+        } else {
+            $ids = $allowed->pluck('id')->map(fn ($i) => (int) $i)->all();
+            foreach ($writable as $device) {
+                $on = \App\Models\EmployeeDeviceMap::query()->where('device_id', $device->id)->whereNull('valid_to')
+                    ->whereIn('employee_id', $ids)->pluck('employee_id')->map(fn ($i) => (int) $i)->unique()->values();
+                foreach ($on->chunk(\App\Services\Integration\EmployeeOffboarding::BATCH_SIZE) as $chunk) {
+                    $bus->dispatch($device, \App\Models\DeviceCommand::REMOVE_USERS, [
+                        'employees' => $chunk->map(fn ($id) => ['id' => $id])->values()->all(),
+                    ]);
+                    $queued += $chunk->count();
+                }
+            }
+            $message = $writable->isEmpty() ? 'No terminal chosen can be written.' : ($queued === 0
+                ? 'None of them is on '.$writable->pluck('name')->join(', ', ' or ').'.'
+                : sprintf('Removing access: %d removal%s queued on %s. Cards and fingerprints are saved to the system first.',
+                    $queued, $queued === 1 ? '' : 's', $writable->pluck('name')->join(', ', ' and ')));
+        }
+
+        if ($skippedTerminals) {
+            $message .= ' Not written: '.collect($skippedTerminals)->map(fn ($why, $name) => "{$name} ({$why})")->join('; ').'.';
+        }
+        if ($notGiven) {
+            $message .= ' Kept off terminals (resigned or access ended): '.implode(', ', $notGiven).'.';
+        }
+        if ($refused) {
+            $message .= ' No permission for: '.implode(', ', $refused).'.';
+        }
+
+        return ApiResponse::success([
+            'queued' => $queued,
+            'skipped_terminals' => $skippedTerminals,
+            'not_given' => $notGiven,
+            'refused' => $refused,
+        ], $message);
+    }
+
+    /**
      * Move the ticked employees to a company, and optionally a department in it (owner, 2026-11-16:
      * "select employees and move either from company to department by multi select or from company
      * to company with the ability to select the department"). One call covers both: the same

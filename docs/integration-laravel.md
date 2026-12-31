@@ -336,6 +336,12 @@ synchronous push still runs: keep it for scripts only, because Cloudflare cuts a
   the key leaves the extra companies alone.
 - **Merge:** the merged records' companies become extra companies of the kept one.
 
+## Bulk terminal access (2026-12-31)
+
+`POST /api/employees/bulk-terminals {ids[], device_ids[], action: give|remove}` (at most 500 people, 20
+terminals; `pushToDevice` per person). Queues work and answers at once with `{queued, skipped_terminals,
+not_given, refused}`; outcomes land in Devices → commands. See `docs/credential-preservation.md`.
+
 ## Checklist for a new device operation
 
 1. Add a `DeviceCommand::*` constant.

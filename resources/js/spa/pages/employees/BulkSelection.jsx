@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Button } from '../../shared/ui';
+import { Button, ActionMenu } from '../../shared/ui';
 import { FOCUS } from '../../shared/theme';
 
 /*
@@ -36,7 +36,7 @@ export function SelectBox({ checked, indeterminate = false, onChange, label, cla
  * What is ticked, and what can be done with it. Shown only while something is ticked: it is the
  * page's current state (rule 2's InlineAlert side), not the result of an action.
  */
-export function SelectionBar({ count, pageCount, onSelectPage, onClear, onMove, onDelete, className = '' }) {
+export function SelectionBar({ count, pageCount, onSelectPage, onClear, onMove, onDelete, onGiveAccess, onRemoveAccess, className = '' }) {
     if (count === 0) return null;
 
     return (
@@ -55,16 +55,18 @@ export function SelectionBar({ count, pageCount, onSelectPage, onClear, onMove, 
                 Clear
             </button>
             <span className="flex-1" />
-            {onMove && (
-                <Button variant="secondary" onClick={onMove} className="min-h-[38px] px-4 text-sm">
-                    Move {count.toLocaleString()}…
-                </Button>
-            )}
-            {onDelete && (
-                <Button variant="danger" onClick={onDelete} className="min-h-[38px] px-4 text-sm">
-                    Delete {count.toLocaleString()}…
-                </Button>
-            )}
+            {/* One menu for what can be done to the ticked people (owner, 2026-12-31). */}
+            <ActionMenu
+                label={`Bulk actions (${count.toLocaleString()})`}
+                className="min-h-[38px] px-4 text-sm"
+                items={[
+                    onGiveAccess && { key: 'give', label: 'Give terminal access…', description: 'Put them on terminals you choose', onSelect: onGiveAccess },
+                    onRemoveAccess && { key: 'remove', label: 'Remove terminal access…', description: 'Take them off terminals you choose', onSelect: onRemoveAccess },
+                    onMove && { key: 'move', label: 'Move to company…', description: 'Another company or department', onSelect: onMove },
+                    onDelete && { separator: true, key: 'sep' },
+                    onDelete && { key: 'delete', label: `Delete ${count.toLocaleString()}…`, tone: 'danger', onSelect: onDelete },
+                ].filter(Boolean)}
+            />
         </div>
     );
 }

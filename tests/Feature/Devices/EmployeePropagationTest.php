@@ -170,6 +170,41 @@ class EmployeePropagationTest extends TestCase
     }
 
     /**
+     * Bulk actions (owner, 2026-12-31): "give terminal access" queues one push per person per terminal;
+     * "remove terminal access" queues one REMOVE_USERS per terminal for only the people on it. A resigned
+     * person is never given access.
+     */
+    public function test_bulk_terminal_access_queues_pushes_and_removals(): void
+    {
+        Queue::fake();
+        $this->app->instance(BiometricDeviceDriver::class, new FakeBiometricDriver);
+        Tenancy::set($this->tenant->id);
+        $second = $this->device('Back Door', Device::ADOPTED);
+        $other = Employee::create(['tenant_id' => $this->tenant->id, 'name' => 'Bilal', 'employee_code' => '502', 'is_active' => true]);
+        $gone = Employee::create(['tenant_id' => $this->tenant->id, 'name' => 'Gone', 'employee_code' => '503', 'is_active' => true, 'resigned_at' => now()->subDay()->toDateString()]);
+        $this->mapTo($this->adopted, '501');
+        Tenancy::clear();
+        $cmd = fn (string $c) => \App\Models\DeviceCommand::withoutGlobalScopes()->where('command', $c);
+
+        $this->asAdmin()->postJson('/api/employees/bulk-terminals', [
+            'ids' => [$this->employee->id, $other->id, $gone->id],
+            'device_ids' => [$this->adopted->id, $second->id],
+            'action' => 'give',
+        ])->assertOk()->assertJsonPath('data.queued', 4)->assertJsonPath('data.not_given', ['Gone']);
+        $this->assertSame(4, $cmd(\App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->count());
+        $this->assertSame(0, $cmd(\App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->where('payload->employee_id', $gone->id)->count());
+
+        $this->asAdmin()->postJson('/api/employees/bulk-terminals', [
+            'ids' => [$this->employee->id, $other->id],
+            'device_ids' => [$this->adopted->id, $second->id],
+            'action' => 'remove',
+        ])->assertOk()->assertJsonPath('data.queued', 1);
+        $removal = $cmd(\App\Models\DeviceCommand::REMOVE_USERS)->sole();
+        $this->assertSame($this->adopted->id, (int) $removal->device_id, 'only the terminal he is on');
+        $this->assertSame([$this->employee->id], array_column($removal->payload['employees'], 'id'));
+    }
+
+    /**
      * Queued (2026-12-28, DC-056): a move to a CPR on City One took ~107 s inside the request and Cloudflare cut
      * the browser at 100 s. With `queue`, the request answers at once with a batch; one PROPAGATE_EMPLOYEE command
      * per terminal does the work; the status endpoint returns the same written / skipped / failed when all are done.
