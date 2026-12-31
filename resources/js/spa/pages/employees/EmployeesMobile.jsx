@@ -240,7 +240,7 @@ export default function EmployeesMobile({
                                 value={filters?.org ?? ''}
                                 onChange={(key) => onFilters({ ...(filters ?? {}), org: key })}
                             />
-                            <EmployeeFilters search={search} onSearch={onSearch} filters={filters ?? {}} onChange={onFilters} devices={filterDevices ?? devices} stacked />
+                            <EmployeeFilters search={search} onSearch={onSearch} filters={filters ?? {}} onChange={onFilters} devices={filterDevices ?? devices} companies={companies ?? []} departments={departments ?? []} stacked />
                             <div className={`${M_CARD} space-y-3 p-4`}>
                                 <NoPunchHighlightToggle on={highlightNoPunches} onToggle={onToggleHighlightNoPunches} />
                                 {canManageSettings && <AutoPushToggle on={autoPush} busy={savingAutoPush} onToggle={onToggleAutoPush} />}

@@ -1,4 +1,5 @@
 import { SelectField, TextField } from '../../shared/ui';
+import PlaceTags from './PlaceTags';
 import { FOCUS } from '../../shared/theme';
 
 /*
@@ -12,6 +13,8 @@ export default function EmployeeFilters({
     search, onSearch,
     filters, onChange,
     devices = [],
+    companies = [],
+    departments = [],
     counts = null,
     stacked = false,
     extra = null,
@@ -25,7 +28,7 @@ export default function EmployeeFilters({
     const w = (classes) => (stacked ? '' : classes);
     const keep = stacked ? '' : 'shrink-0';
     // A filter that is on should be visible as on, and clearable in one action.
-    const active = Object.entries(filters).filter(([, v]) => v !== '' && v != null);
+    const active = Object.entries(filters).filter(([k, v]) => k !== 'placesMatch' && v !== '' && v != null && !(Array.isArray(v) && v.length === 0));
 
     function set(key, value) {
         onChange({ ...filters, [key]: value });
@@ -133,6 +136,18 @@ export default function EmployeeFilters({
                     <option value="resigned">Resigned</option>
                     <option value="all">Everyone</option>
                 </SelectField>
+
+                {/* Company / department tags (owner, 2026-12-31). */}
+                {companies.length > 0 && (
+                    <PlaceTags
+                        companies={companies}
+                        departments={departments}
+                        value={filters.places ?? []}
+                        match={filters.placesMatch ?? 'all'}
+                        onChange={(places, placesMatch) => onChange({ ...filters, places, placesMatch })}
+                        className={stacked ? '' : 'basis-full'}
+                    />
+                )}
 
                 {/* Page-level switches (highlight, auto-push) sit at the end of the same row on a computer. */}
                 {extra && <div className="ml-auto flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 self-center">{extra}</div>}

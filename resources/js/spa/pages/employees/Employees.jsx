@@ -48,6 +48,9 @@ function rosterParams(term, active) {
     // No punches / has punches, and terminal user ID against Personnel ID (2026-11-16).
     if (active.punches) params.set('punches', active.punches);
     if (active.idmatch && active.device !== 'none') params.set('device_user_id', active.idmatch);
+    // Company / department tags (2026-12-31): all of them (default), any of them, or exactly these companies.
+    (active.places ?? []).forEach((t) => params.append('places[]', t));
+    if ((active.places ?? []).length > 1 && active.placesMatch) params.set('places_match', active.placesMatch);
     return params;
 }
 

@@ -338,6 +338,9 @@ synchronous push still runs: keep it for scripts only, because Cloudflare cuts a
 - **Bulk "Companies…"** (`POST /employees/bulk-move`, 2026-12-31): `mode` `main` (default; the company becomes
   the main one, `keep_old` keeps the previous main as an extra), `add` (an extra company, main untouched),
   `remove` (refused where it is the main company). All through `EmployeeCompanies::sync`.
+- **Tag filter** (`GET /employees?places[]=c:12&places[]=d:5&places_match=all|any|exact`, 2026-12-31,
+  `EmployeeRosterQuery::applyPlaces`): all of the tags (default), any of them, or exactly these companies
+  and no other (a department counts as its company). The export takes the same parameters.
 - A main-company change written through the single `company_id` column (integration API, imports) **leaves**
   the old main company; it is not kept as an extra one (`mirrorPrimary`, 2026-12-31).
 

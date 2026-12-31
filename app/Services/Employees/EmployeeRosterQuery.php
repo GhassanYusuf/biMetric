@@ -43,7 +43,68 @@ class EmployeeRosterQuery
         // their Personnel ID (employee_code); different = on a terminal under some other ID
         // somewhere (or with no Personnel ID). On the chosen terminal only, when one is chosen.
         'device_user_id' => ['nullable', 'in:same,different'],
+        // Company and department tags (owner, 2026-12-31: "who works in 7hotel, City One and Coral Bay").
+        // c:<id> a company, d:<id> a department; places_match all (default) | any | exact (these companies
+        // and no other).
+        'places' => ['nullable', 'array', 'max:20'],
+        'places.*' => ['string', 'regex:/^[cd]:\d+$/'],
+        'places_match' => ['nullable', 'in:all,any,exact'],
     ];
+
+    /**
+     * The tag filter. Each tag is "works at this company" / "is in this department" through any of the person's
+     * companies (company_employee) or the main columns, exactly as the tree's single choice (OrgScope).
+     */
+    public static function applyPlaces(Builder $q, array $tags, string $match): Builder
+    {
+        $table = $q->getModel()->getTable();
+        $companies = [];
+        $departments = [];
+        foreach ($tags as $tag) {
+            // The list does not validate its query (the export does, with RULES): a malformed tag is ignored.
+            if (! is_string($tag) || preg_match('/^[cd]:\d+$/', $tag) !== 1) {
+                continue;
+            }
+            [$kind, $id] = explode(':', $tag, 2);
+            $kind === 'c' ? $companies[] = (int) $id : $departments[] = (int) $id;
+        }
+        if ($companies === [] && $departments === []) {
+            return $q;
+        }
+        $inCompany = fn ($w, int $id) => $w->where(fn ($x) => $x
+            ->whereIn("{$table}.id", fn ($m) => $m->select('employee_id')->from('company_employee')->where('company_id', $id))
+            ->orWhere("{$table}.company_id", $id));
+        $inDepartment = fn ($w, int $id) => $w->where(fn ($x) => $x
+            ->whereIn("{$table}.id", fn ($m) => $m->select('employee_id')->from('company_employee')->where('department_id', $id))
+            ->orWhere("{$table}.department_id", $id));
+
+        if ($match === 'any') {
+            return $q->where(function ($w) use ($companies, $departments, $inCompany, $inDepartment) {
+                foreach ($companies as $id) {
+                    $w->orWhere(fn ($x) => $inCompany($x, $id));
+                }
+                foreach ($departments as $id) {
+                    $w->orWhere(fn ($x) => $inDepartment($x, $id));
+                }
+            });
+        }
+
+        foreach ($companies as $id) {
+            $inCompany($q, $id);
+        }
+        foreach ($departments as $id) {
+            $inDepartment($q, $id);
+        }
+        if ($match === 'exact') {
+            // These companies and no other: a department tag counts as its company.
+            $allowed = array_values(array_unique([...$companies,
+                ...\App\Models\Department::query()->whereIn('id', $departments ?: [0])->pluck('company_id')->map(fn ($v) => (int) $v)->all()]));
+            $q->whereIn("{$table}.company_id", $allowed)
+                ->whereNotIn("{$table}.id", fn ($m) => $m->select('employee_id')->from('company_employee')->whereNotIn('company_id', $allowed));
+        }
+
+        return $q;
+    }
 
     public static function build(Request $request): Builder
     {
@@ -72,6 +133,7 @@ class EmployeeRosterQuery
             // company_id). `none` is the tree's "Unassigned" node — a real state, not an id.
             // Through OrgScope since 2026-12-30: a company or department means any of the person's companies.
             ->tap(fn ($q) => \App\Support\OrgScope::from($request->query())->apply($q))
+            ->tap(fn ($q) => self::applyPlaces($q, (array) $request->query('places', []), (string) $request->query('places_match', 'all')))
             ->when($request->filled('is_active'), fn ($q) => $q->where('is_active', $request->boolean('is_active')))
             // Resigned (2026-10-12): `1` only them, `0` everyone still employed. Absent =
             // both, so other callers (search, merge) still find a resigned person.

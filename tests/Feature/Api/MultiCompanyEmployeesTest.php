@@ -91,6 +91,19 @@ class MultiCompanyEmployeesTest extends TestCase
             ->pluck('name')->sort()->values()->all();
     }
 
+    /** Company / department tags (owner, 2026-12-31): all of them, any of them, or exactly these companies. */
+    public function test_place_tags_filter_all_any_and_exact(): void
+    {
+        $h = "places[]=c:{$this->hotel->id}";
+        $c = "places[]=c:{$this->cityOne->id}";
+        $this->assertSame(['Adel'], $this->names("{$h}&{$c}"), 'all is the default');
+        $this->assertSame(['Adel', 'Only City', 'Only Hotel'], $this->names("{$h}&{$c}&places_match=any"));
+        $this->assertSame(['Only Hotel'], $this->names("{$h}&places_match=exact"), 'Adel also works at City One');
+        $this->assertSame(['Adel'], $this->names("{$h}&{$c}&places_match=exact"));
+        $this->assertSame(['Adel'], $this->names("{$h}&places[]=d:{$this->kitchen->id}"), 'a department tag');
+        $this->assertSame(['Adel', 'Only City', 'Only Hotel'], $this->names('places[]=x:1'), 'a malformed tag is ignored');
+    }
+
     /** Bulk Companies… (owner, 2026-12-31): add another company, remove one, change the main one. */
     public function test_bulk_add_remove_and_change_main_company(): void
     {

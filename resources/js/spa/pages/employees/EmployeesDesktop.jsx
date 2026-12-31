@@ -125,6 +125,8 @@ export default function EmployeesDesktop({
                 filters={filters ?? {}}
                 onChange={onFilters}
                 devices={filterDevices ?? devices}
+                companies={companies ?? []}
+                departments={departments ?? []}
                 extra={(
                     <>
                         <NoPunchHighlightToggle on={highlightNoPunches} onToggle={onToggleHighlightNoPunches} />
