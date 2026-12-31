@@ -953,7 +953,20 @@ export default function Employees() {
         search,
         onSearch,
         filters,
-        onFilters: (next) => { setSelectedIds([]); setFilters(next); },
+        onFilters: (next) => {
+            setSelectedIds([]);
+            /*
+             * The tree and the "Works at" tags are two ways of choosing companies, never both at once (owner,
+             * 2026-12-31: with The7Hotel › Hotel still chosen in the tree, the tags only filtered inside it and
+             * looked broken). Adding a tag clears the tree back to "All employees"; choosing in the tree clears
+             * the tags.
+             */
+            const tagsNow = next.places ?? [];
+            const tagsBefore = filters.places ?? [];
+            if (tagsNow.length > 0 && tagsNow.join() !== tagsBefore.join()) next = { ...next, org: '' };
+            else if (next.org && next.org !== filters.org) next = { ...next, places: [] };
+            setFilters(next);
+        },
         companies,
         departments,
         // The tree counts the people the Status filter lists (2026-11-03): everyone for
