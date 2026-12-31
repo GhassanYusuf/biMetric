@@ -71,7 +71,7 @@ Template:
 
 | ID | Date | Devices | Title | Status |
 |---|---|---|---|---|
-| DC-058 | 2026-12-31 | City One Hotel (F18, internet) | Bulk give access: 8 of 13 pushes failed 'attempted too many times' without starting; one command per person queued them behind the device lock. Now one command per terminal works through the list | OPEN |
+| DC-058 | 2026-12-31 | City One Hotel (F18, internet) | Bulk give access: 8 of 13 pushes failed 'attempted too many times' without starting; one command per person queued them behind the device lock. Now one command per terminal works through the list | FIXED |
 | DC-057 | 2026-12-28 | City One Hotel; all terminals at risk | 'Unknown device command propagate_employee': the staging container's queue worker, on old code, was taking jobs from the production database | FIXED |
 | DC-056 | 2026-12-28 | City One Hotel (F18, internet) | Moving a user ID to the CPR shows 'Request failed (524)', yet the move succeeds: the save outlives Cloudflare's 100 s; now queued | FIXED |
 | DC-055 | 2026-12-15 | IT ROOM (F18, 192.168.7.62) | Test User's card punch matched to nobody: the terminal held him as 981122445, the system as 100 | FIXED |
@@ -152,11 +152,11 @@ Template:
   inside the 30-minute job timeout); `DeviceCommandHandler` works through the list, one person's failure never
   stopping the rest, and reports "N of M written" with the failed names. Test
   `test_one_bulk_give_command_writes_everyone_on_its_list`.
-- **Verified:** tests only. To verify on hardware: the owner re-runs the 8 through Bulk actions → Give terminal
-  access → City One Hotel, and the command shows "8 of 8 written".
+- **Verified:** on hardware, 2026-12-31. The owner re-ran the 8 as one bulk give: command 188722, one job,
+  08:57:34–09:07:03 UTC, "8 of 8 written to City One Hotel"; all 8 mapped on City One under their CPR.
 - **Evidence:** device_commands 188665–188677 (created 08:35:05; 188665–188669 succeeded 08:36–08:41, the rest
-  failed 08:41:41).
-- **Status:** OPEN
+  failed 08:41:41); 188722 (the re-run).
+- **Status:** FIXED
 - **Keywords:** bulk give access, bulk-terminals, propagate_employee, employee_ids, MaxAttemptsExceededException, attempted too many times, job was lost, WithoutOverlapping, releaseAfter, City One
 
 ### DC-057 — The staging container was running production's queue: "Unknown device command 'propagate_employee'"
