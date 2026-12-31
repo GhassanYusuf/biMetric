@@ -193,6 +193,7 @@ class EmployeePropagationTest extends TestCase
         ])->assertOk()->assertJsonPath('data.queued', 4)->assertJsonPath('data.not_given', ['Gone']);
         $this->assertSame(4, $cmd(\App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->count());
         $this->assertSame(0, $cmd(\App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->where('payload->employee_id', $gone->id)->count());
+        $this->assertTrue($cmd(\App\Models\DeviceCommand::PROPAGATE_EMPLOYEE)->get()->every(fn ($c) => $c->payload['to_employee_code'] === true), 'the employee code by default');
 
         $this->asAdmin()->postJson('/api/employees/bulk-terminals', [
             'ids' => [$this->employee->id, $other->id],

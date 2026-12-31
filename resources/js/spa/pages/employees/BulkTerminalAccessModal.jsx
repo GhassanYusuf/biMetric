@@ -17,6 +17,8 @@ export default function BulkTerminalAccessModal({ mode, employees, devices, onDo
     const toast = useToast();
     const [chosen, setChosen] = useState([]);
     const [busy, setBusy] = useState(false);
+    // Employee code (CPR) as the terminal user ID: on by default (owner, 2026-12-31).
+    const [useCode, setUseCode] = useState(true);
     useEscapeKey(onClose, !busy);
 
     const give = mode === 'give';
@@ -45,6 +47,7 @@ export default function BulkTerminalAccessModal({ mode, employees, devices, onDo
                 ids: employees.map((e) => e.id),
                 device_ids: chosen,
                 action: mode,
+                ...(give ? { to_employee_code: useCode } : {}),
             });
             const d = res.data ?? {};
             const partial = Object.keys(d.skipped_terminals ?? {}).length > 0 || (d.refused ?? []).length > 0 || (d.not_given ?? []).length > 0;
@@ -101,6 +104,16 @@ export default function BulkTerminalAccessModal({ mode, employees, devices, onDo
                             ))}
                         </ul>
                     </fieldset>
+
+                    {give && (
+                        <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm">
+                            <input type="checkbox" checked={useCode} onChange={(e) => setUseCode(e.target.checked)} disabled={busy} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-200" />
+                            <span>
+                                <span className="block font-medium text-slate-900">Use the employee code as the terminal user ID</span>
+                                <span className="block text-xs text-slate-500">The CPR becomes their ID on the terminal. Someone already there under another ID is renumbered, card and fingerprints kept.</span>
+                            </span>
+                        </label>
+                    )}
 
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>

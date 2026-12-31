@@ -420,7 +420,11 @@ class EmployeeController extends Controller
             'device_ids' => ['required', 'array', 'min:1', 'max:20'],
             'device_ids.*' => ['integer', 'distinct'],
             'action' => ['required', 'in:give,remove'],
+            // The employee code (CPR) as the terminal user ID, as the single push offers (owner, 2026-12-31:
+            // the first bulk run gave 25, 26, 28… instead). Default yes; renumbers in place where already on.
+            'to_employee_code' => ['sometimes', 'boolean'],
         ]);
+        $toCode = (bool) ($data['to_employee_code'] ?? true);
 
         $devices = Device::query()->whereIn('id', $data['device_ids'])->orderBy('name')->get();
         if ($devices->isEmpty()) {
@@ -450,7 +454,7 @@ class EmployeeController extends Controller
                 }
                 foreach ($writable as $device) {
                     $bus->dispatch($device, \App\Models\DeviceCommand::PROPAGATE_EMPLOYEE, [
-                        'employee_id' => $employee->id, 'to_employee_code' => false, 'apply_role' => false,
+                        'employee_id' => $employee->id, 'to_employee_code' => $toCode, 'apply_role' => false,
                     ], 1);
                     $queued++;
                 }
