@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\Employees\EmployeeCompanies;
+
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Employee\StoreEmployeeRequest;
 use App\Http\Requests\Api\Employee\UpdateEmployeeRequest;
@@ -518,14 +520,25 @@ class EmployeeController extends Controller
             'ids.*' => ['integer', 'distinct'],
             'company_id' => ['required', 'integer'],
             'department_id' => ['nullable', 'integer'],
+            /*
+             * Since 2026-12-31 (owner: "bulk adding someone to a second company or change the main company"):
+             *   main    the company becomes their MAIN one (the old behaviour of Move); keep_old keeps the
+             *           company they leave as another company, otherwise they leave it
+             *   add     they also work at this company; the main one is not touched
+             *   remove  they no longer work at this company; refused for anyone whose MAIN company it is
+             */
+            'mode' => ['sometimes', 'in:main,add,remove'],
+            'keep_old' => ['sometimes', 'boolean'],
         ]);
+        $mode = $data['mode'] ?? 'main';
+        $keepOld = (bool) ($data['keep_old'] ?? false);
 
         $company = Company::query()->find($data['company_id']);
         if ($company === null) {
             return ApiResponse::error('Choose a company you can see.', ['company_id' => ['Choose a company you can see.']], 422);
         }
         $department = null;
-        if (! empty($data['department_id'])) {
+        if (! empty($data['department_id']) && $mode !== 'remove') {
             $department = Department::query()->where('company_id', $company->id)->find($data['department_id']);
             if ($department === null) {
                 return ApiResponse::error("That department is not in {$company->name}.", ['department_id' => ["That department is not in {$company->name}."]], 422);
@@ -534,9 +547,12 @@ class EmployeeController extends Controller
         $where = $department ? "{$company->name} › {$department->name}" : $company->name;
 
         $employees = Employee::query()->whereIn('id', $data['ids'])->get()->keyBy('id');
+        $memberships = DB::table('company_employee')->whereIn('employee_id', $employees->keys())
+            ->orderByDesc('is_primary')->orderBy('id')->get()->groupBy('employee_id');
         $moved = 0;
         $already = 0;
         $refused = [];
+        $isMain = [];
 
         foreach ($data['ids'] as $id) {
             $employee = $employees->get($id);
@@ -550,33 +566,74 @@ class EmployeeController extends Controller
 
                 continue;
             }
-            if ((int) $employee->company_id === $company->id && (int) $employee->department_id === (int) $department?->id) {
-                $already++;
-
-                continue;
+            // Their companies now, main first; a person written before memberships existed has only the column.
+            $current = collect($memberships->get($id, []))->map(fn ($m) => ['company_id' => (int) $m->company_id, 'department_id' => $m->department_id === null ? null : (int) $m->department_id])->values()->all();
+            if ($current === [] && $employee->company_id !== null) {
+                $current = [['company_id' => (int) $employee->company_id, 'department_id' => $employee->department_id === null ? null : (int) $employee->department_id]];
             }
-            // Both set, so Employee::booted keeps them consistent and rewrites the free-text column.
-            $employee->company_id = $company->id;
-            $employee->department_id = $department?->id;
-            $employee->save();
+            $mainId = $current[0]['company_id'] ?? null;
+            $mine = collect($current)->firstWhere('company_id', $company->id);
+            $others = array_values(array_filter($current, fn ($m) => $m['company_id'] !== $company->id));
+
+            if ($mode === 'main') {
+                if ($mainId === $company->id && ($mine['department_id'] ?? null) === $department?->id) {
+                    $already++;
+
+                    continue;
+                }
+                $rest = $keepOld ? $others : array_values(array_filter($others, fn ($m) => $m['company_id'] !== $mainId));
+                $next = [['company_id' => $company->id, 'department_id' => $department?->id], ...$rest];
+            } elseif ($mode === 'add') {
+                if ($mine !== null && ($department === null || $mine['department_id'] === $department->id)) {
+                    $already++;
+
+                    continue;
+                }
+                $next = $mine !== null
+                    ? array_map(fn ($m) => $m['company_id'] === $company->id ? ['company_id' => $company->id, 'department_id' => $department->id] : $m, $current)
+                    : [...$current, ['company_id' => $company->id, 'department_id' => $department?->id]];
+            } else {
+                if ($mine === null) {
+                    $already++;
+
+                    continue;
+                }
+                if ($mainId === $company->id) {
+                    $isMain[] = $employee->name;
+
+                    continue;
+                }
+                $next = $others;
+            }
+
+            // One write path for every membership change (EmployeeCompanies): the main company is mirrored onto
+            // the employee row and audited, and open pages refresh (rule 18).
+            EmployeeCompanies::sync($employee, $next, $next[0]['company_id'] ?? null);
             $moved++;
         }
 
         $n = fn (int $c) => $c.' '.($c === 1 ? 'employee' : 'employees');
         $parts = [];
         if ($moved > 0) {
-            $parts[] = "{$n($moved)} moved to {$where}.";
+            $parts[] = match ($mode) {
+                'add' => "{$n($moved)} now also work at {$where}.",
+                'remove' => "{$n($moved)} no longer at {$company->name}.",
+                default => "{$n($moved)} now have {$where} as their main company".($keepOld ? ', keeping the old one as another company.' : '.'),
+            };
         }
         if ($already > 0) {
-            $parts[] = "{$n($already)} already there.";
+            $parts[] = $mode === 'remove' ? "{$n($already)} were not at {$company->name}." : "{$n($already)} already there.";
+        }
+        if ($isMain !== []) {
+            $parts[] = "{$company->name} is the main company of ".implode(', ', array_slice($isMain, 0, 10)).(count($isMain) > 10 ? ' and '.(count($isMain) - 10).' more' : '').': change their main company first.';
         }
         if ($refused !== []) {
             $parts[] = 'Not allowed or not found: '.implode(', ', array_slice($refused, 0, 10)).(count($refused) > 10 ? ' and '.(count($refused) - 10).' more' : '').'.';
         }
 
         return ApiResponse::success(
-            ['moved' => $moved, 'already' => $already, 'refused' => $refused, 'to' => $where],
-            $parts === [] ? 'Nobody was moved.' : implode(' ', $parts),
+            ['moved' => $moved, 'already' => $already, 'refused' => $refused, 'is_main' => $isMain, 'to' => $where],
+            $parts === [] ? 'Nobody was changed.' : implode(' ', $parts),
         );
     }
 

@@ -335,6 +335,11 @@ synchronous push still runs: keep it for scripts only, because Cloudflare cuts a
 - **The form** sends `other_companies: [{company_id, department_id}]`, always the full list. A save without
   the key leaves the extra companies alone.
 - **Merge:** the merged records' companies become extra companies of the kept one.
+- **Bulk "Companies…"** (`POST /employees/bulk-move`, 2026-12-31): `mode` `main` (default; the company becomes
+  the main one, `keep_old` keeps the previous main as an extra), `add` (an extra company, main untouched),
+  `remove` (refused where it is the main company). All through `EmployeeCompanies::sync`.
+- A main-company change written through the single `company_id` column (integration API, imports) **leaves**
+  the old main company; it is not kept as an extra one (`mirrorPrimary`, 2026-12-31).
 
 ## Bulk terminal access (2026-12-31)
 

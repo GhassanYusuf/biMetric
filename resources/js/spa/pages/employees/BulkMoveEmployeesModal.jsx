@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { api, ApiError } from '../../shared/api';
 import { Button, Card, SelectField } from '../../shared/ui';
 import { useToast } from '../../shared/toast';
+import { FOCUS } from '../../shared/theme';
 import { useEscapeKey } from '../../shared/useEscapeKey';
 import { buildOrg } from '../../shared/orgUnits';
 import { orgOf } from './employeeLabels';
@@ -25,6 +26,9 @@ export default function BulkMoveEmployeesModal({ employees, companies, departmen
     const theirCompanies = [...new Set(employees.map((e) => (e.company_id != null ? Number(e.company_id) : null)))];
     const [companyId, setCompanyId] = useState(theirCompanies.length === 1 && theirCompanies[0] != null ? String(theirCompanies[0]) : '');
     const [departmentId, setDepartmentId] = useState('');
+    // What the company means for them (owner, 2026-12-31): their main one, another one, or one to leave.
+    const [mode, setMode] = useState('main');
+    const [keepOld, setKeepOld] = useState(false);
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
 
@@ -50,7 +54,9 @@ export default function BulkMoveEmployeesModal({ employees, companies, departmen
             const res = await api.post('/employees/bulk-move', {
                 ids: employees.map((e) => e.id),
                 company_id: Number(companyId),
-                department_id: departmentId ? Number(departmentId) : null,
+                department_id: departmentId && mode !== 'remove' ? Number(departmentId) : null,
+                mode,
+                keep_old: mode === 'main' && keepOld,
             });
             if ((res.data?.refused?.length ?? 0) > 0) toast.error(res.message);
             else toast.success(res.message);
@@ -81,13 +87,34 @@ export default function BulkMoveEmployeesModal({ employees, companies, departmen
             >
                 <div className="space-y-4 p-5">
                     <div>
-                        <h2 id="bulk-move-title" className="text-lg font-semibold tracking-[-0.01em] text-slate-900">Move {people}</h2>
-                        <p className="mt-0.5 text-sm text-slate-500">To another department, or to another company. Their terminals, fingerprints and punches are not touched.</p>
+                        <h2 id="bulk-move-title" className="text-lg font-semibold tracking-[-0.01em] text-slate-900">Companies for {people}</h2>
+                        <p className="mt-0.5 text-sm text-slate-500">Their terminals, fingerprints and punches are not touched.</p>
                         <ul className="mt-2 max-h-24 space-y-0.5 overflow-y-auto rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700">
                             {from.map(([where, n]) => (
                                 <li key={where}><span className="font-medium">{n}</span> from {where}</li>
                             ))}
                         </ul>
+                    </div>
+
+                    <div role="radiogroup" aria-label="What to do" className="grid gap-2 sm:grid-cols-3">
+                        {[
+                            ['main', 'Change main company', 'Their main company and department'],
+                            ['add', 'Add another company', 'They also work there'],
+                            ['remove', 'Remove from a company', 'They no longer work there'],
+                        ].map(([key, label, hint]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                role="radio"
+                                aria-checked={mode === key}
+                                onClick={() => { setMode(key); setErrors({}); }}
+                                disabled={busy}
+                                className={`rounded-xl px-3 py-2 text-left text-sm ring-1 ${mode === key ? 'bg-violet-50 ring-violet-400' : 'ring-slate-200 hover:bg-slate-50'} ${FOCUS}`}
+                            >
+                                <span className="block font-medium text-slate-900">{label}</span>
+                                <span className="block text-xs text-slate-500">{hint}</span>
+                            </button>
+                        ))}
                     </div>
 
                     <SelectField
@@ -101,6 +128,7 @@ export default function BulkMoveEmployeesModal({ employees, companies, departmen
                         {org.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
                     </SelectField>
 
+                    {mode !== 'remove' && (
                     <SelectField
                         label="Department"
                         value={departmentId}
@@ -111,11 +139,19 @@ export default function BulkMoveEmployeesModal({ employees, companies, departmen
                         <option value="">{company ? `No department (directly under ${company.name})` : 'Choose a company first'}</option>
                         {(company?.departments ?? []).map((d) => <option key={d.id} value={String(d.id)}>{d.name}</option>)}
                     </SelectField>
+                    )}
+
+                    {mode === 'main' && (
+                        <label className="flex cursor-pointer items-start gap-3 text-sm">
+                            <input type="checkbox" checked={keepOld} onChange={(e) => setKeepOld(e.target.checked)} disabled={busy} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-200" />
+                            <span className="text-slate-700">Keep their current main company as another company</span>
+                        </label>
+                    )}
 
                     <div className="flex flex-wrap justify-end gap-2 pt-1">
                         <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
                         <Button onClick={go} loading={busy} disabled={!company}>
-                            {`Move ${people}${company ? ` to ${company.name}${departmentId ? ` › ${company.departments.find((d) => String(d.id) === departmentId)?.name ?? ''}` : ''}` : ''}`}
+                            {mode === 'remove' ? `Remove from ${company?.name ?? 'company'}` : mode === 'add' ? `Add to ${company?.name ?? 'company'}` : `Make ${company?.name ?? 'it'} their main company`}
                         </Button>
                     </div>
                 </div>

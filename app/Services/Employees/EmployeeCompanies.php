@@ -69,7 +69,9 @@ final class EmployeeCompanies
             return;
         }
         DB::transaction(function () use ($employee) {
-            DB::table('company_employee')->where('employee_id', $employee->id)->where('company_id', '!=', $employee->company_id)->update(['is_primary' => false]);
+            // The old MAIN company is left, not kept as an extra one (2026-12-31): a transfer through the single
+            // column (integration API, imports) is a move. Keeping it is an explicit choice made through sync().
+            DB::table('company_employee')->where('employee_id', $employee->id)->where('company_id', '!=', $employee->company_id)->where('is_primary', true)->delete();
             DB::table('company_employee')->updateOrInsert(
                 ['employee_id' => $employee->id, 'company_id' => (int) $employee->company_id],
                 ['tenant_id' => $employee->tenant_id, 'department_id' => $employee->department_id, 'is_primary' => true, 'updated_at' => now(), 'created_at' => now()],

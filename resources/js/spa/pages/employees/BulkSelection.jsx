@@ -62,7 +62,7 @@ export function SelectionBar({ count, pageCount, onSelectPage, onClear, onMove, 
                 items={[
                     onGiveAccess && { key: 'give', label: 'Give terminal access…', description: 'Put them on terminals you choose', onSelect: onGiveAccess },
                     onRemoveAccess && { key: 'remove', label: 'Remove terminal access…', description: 'Take them off terminals you choose', onSelect: onRemoveAccess },
-                    onMove && { key: 'move', label: 'Move to company…', description: 'Another company or department', onSelect: onMove },
+                    onMove && { key: 'move', label: 'Companies…', description: 'Change main company, add or remove one', onSelect: onMove },
                     onDelete && { separator: true, key: 'sep' },
                     onDelete && { key: 'delete', label: `Delete ${count.toLocaleString()}…`, tone: 'danger', onSelect: onDelete },
                 ].filter(Boolean)}

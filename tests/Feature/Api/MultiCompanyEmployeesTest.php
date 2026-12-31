@@ -91,6 +91,40 @@ class MultiCompanyEmployeesTest extends TestCase
             ->pluck('name')->sort()->values()->all();
     }
 
+    /** Bulk Companies… (owner, 2026-12-31): add another company, remove one, change the main one. */
+    public function test_bulk_add_remove_and_change_main_company(): void
+    {
+        Tenancy::set($this->tenant->id);
+        $onlyHotel = Employee::where('name', 'Only Hotel')->sole();
+        $third = Company::create(['name' => 'Gems']);
+        Tenancy::clear();
+        $companies = function (Employee $e) {
+            return \Illuminate\Support\Facades\DB::table('company_employee')->where('employee_id', $e->id)
+                ->orderByDesc('is_primary')->orderBy('company_id')->pluck('company_id')->map(fn ($v) => (int) $v)->all();
+        };
+        $move = fn (array $body) => $this->actingAs($this->admin, 'sanctum')->postJson('/api/employees/bulk-move', ['ids' => [$this->adel->id, $onlyHotel->id], ...$body])->assertOk();
+
+        // Add: both also at City One (Adel already is), into Kitchen; the main one is untouched.
+        $move(['company_id' => $this->cityOne->id, 'department_id' => $this->kitchen->id, 'mode' => 'add'])->assertJsonPath('data.moved', 1)->assertJsonPath('data.already', 1);
+        $this->assertSame([$this->hotel->id, $this->cityOne->id], $companies($onlyHotel));
+        $this->assertSame($this->hotel->id, (int) $onlyHotel->fresh()->company_id);
+
+        // Remove: not from the main company.
+        $move(['company_id' => $this->hotel->id, 'mode' => 'remove'])->assertJsonPath('data.moved', 0)->assertJsonCount(2, 'data.is_main');
+        $move(['company_id' => $this->cityOne->id, 'mode' => 'remove'])->assertJsonPath('data.moved', 2);
+        $this->assertSame([$this->hotel->id], $companies($this->adel));
+
+        // Change main, keeping the old one as another company.
+        $move(['company_id' => $third->id, 'mode' => 'main', 'keep_old' => true])->assertJsonPath('data.moved', 2);
+        $this->assertSame([$third->id, $this->hotel->id], $companies($this->adel));
+        $this->assertSame($third->id, (int) $this->adel->fresh()->company_id);
+
+        // Change main without keeping: they leave the old main company.
+        $move(['company_id' => $this->cityOne->id, 'mode' => 'main'])->assertJsonPath('data.moved', 2);
+        $this->assertSame([$this->cityOne->id, $this->hotel->id], $companies($this->adel), 'Gems left, The7Hotel stays an extra');
+        $this->assertSame([$this->cityOne->id, $this->hotel->id], $companies($onlyHotel));
+    }
+
     public function test_he_is_listed_in_each_of_his_companies_and_once_in_everyone(): void
     {
         $this->assertSame(['Adel', 'Only Hotel'], $this->names("company_id={$this->hotel->id}"));
