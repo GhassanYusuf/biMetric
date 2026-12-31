@@ -8,7 +8,7 @@ machine, or after a long gap, read this before reading code.
 Assistant memory does **not** travel between machines. This file does, because it
 is committed. That is the whole reason it exists.
 
-**Last updated: 2026-12-30**
+**Last updated: 2026-12-31**
 
 ---
 
@@ -87,6 +87,15 @@ Biometric terminals  →  OUR PRODUCT (the bridge)  →  customer's HR platform
 - `.env` has `DB_QUEUE_RETRY_AFTER=1900`.
 - Why: a push waited about 11 minutes behind the hourly reads. See `docs/deployment.md`.
 - The employee merge now keeps one copy when both records hold the same finger on one terminal (it was a 500).
+- **Employees bulk actions, 2026-12-31** (owner). Ticking rows gives one "Bulk actions" menu:
+  - give or remove terminal access, with a progress bar until it finishes. Give uses the CPR as the user ID by
+    default. It sends one job per terminal per 20 people (DC-058).
+  - Companies…: change the main company, add another one, or remove one.
+- **"Works at" tags** filter the Employees list by companies and departments: all, any, or only these.
+  The tags and the tree clear each other.
+- **Behaviour change, 2026-12-31:** changing someone's main company through the single field (the form, the
+  integration API, imports) now takes them out of the old company. Keeping it is an explicit choice: Bulk →
+  Companies… with "keep", or "Also works at" in the form.
 - **One employee in several companies, live 2026-12-30** (owner). `company_employee` holds a department per
   company and one main company. A day belongs to the company where it began (first punch to last punch,
   wherever they were). Days with no punch belong to the main company. Each person carries a "2 places" badge.
