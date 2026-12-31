@@ -92,7 +92,7 @@ Biometric terminals  →  OUR PRODUCT (the bridge)  →  customer's HR platform
     default. It sends one job per terminal per 20 people (DC-058).
   - Companies…: change the main company, add another one, or remove one.
 - **"Works at" tags** filter the Employees list by companies and departments: all, any, or only these.
-  The tags and the tree clear each other.
+  The tree's choice stays highlighted and counts as the first tag.
 - **Behaviour change, 2026-12-31:** changing someone's main company through the single field (the form, the
   integration API, imports) now takes them out of the old company. Keeping it is an explicit choice: Bulk →
   Companies… with "keep", or "Also works at" in the form.
